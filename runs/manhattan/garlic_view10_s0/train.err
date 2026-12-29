@@ -1,0 +1,20 @@
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/envs/garlic/lib/python3.9/site-packages/torch/optim/lr_scheduler.py:139: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  warnings.warn("Detected call of `lr_scheduler.step()` before `optimizer.step()`. "
+     1055.80 real       855.51 user       398.94 sys
+           701841408  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            35024092  page reclaims
+                 658  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                4213  voluntary context switches
+             4910876  involuntary context switches
+       5853039753664  instructions retired
+       3134146952004  cycles elapsed
+           693326144  peak memory footprint

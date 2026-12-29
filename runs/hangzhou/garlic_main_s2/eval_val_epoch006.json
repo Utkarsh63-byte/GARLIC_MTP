@@ -1,0 +1,24 @@
+{
+ "run_dir": "/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/runs/hangzhou/garlic_main_s2",
+ "epoch": 6,
+ "part": "val",
+ "rows": [
+  2592,
+  3888
+ ],
+ "steps": 32038,
+ "error_code": 0.17313866317272186,
+ "error_km": 3.3283886909484863,
+ "geoloss": 0.13680699467658997,
+ "stay_error_code": 0.26334065198898315,
+ "stay_error_km": 2.4963760375976562,
+ "repeat_error_code": 0.11053792387247086,
+ "repeat_error_km": 2.5517449378967285,
+ "repeat_defined_share": 0.972282886505127,
+ "per_car_error_code_p10_p50_p90": [
+  0.16612,
+  0.17333,
+  0.17914
+ ],
+ "true_move_km_mean": 2.4963760375976562
+}

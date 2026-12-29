@@ -1,0 +1,5 @@
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:198: Pandas4Warning: Timestamp.dayofweek is deprecated and will be removed in a future version. Use Timestamp.day_of_week instead.
+  we = (BASE + pd.Timedelta(days=d)).dayofweek >= 5
+2017-09-01 written, 7 s
+2017-09-02 written, 14 s
+orders 158617 served 86807 time 26 s

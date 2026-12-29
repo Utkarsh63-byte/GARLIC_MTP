@@ -1,0 +1,55 @@
+From 45bc571f26d88ee75890f9cae56477c5152bb9d7 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Tue, 29 Dec 2026 16:36:37 +0530
+Subject: [PATCH 13/13] evaluate.py: --diag-actions (diagnosis only). The
+ released GPT model (DDT_v2) takes only return-to-go and state tokens, so
+ action tokens cannot change its output; checked: identical predictions with
+ zero and true earlier moves (Manhattan seed 0, epoch 1, test)
+
+---
+ evaluate.py | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/evaluate.py b/evaluate.py
+index ea5969f..5184770 100644
+--- a/evaluate.py
++++ b/evaluate.py
+@@ -40,6 +40,11 @@ ap.add_argument('--slow', action='store_true', help='full state vectors in every
+ ap.add_argument('--diag-rtg', choices=['mean', 'true', 'zero'], default='mean',
+                 help='diagnosis only: return-to-go input in the scored part (mean = the normal, leak-free setting; '
+                      'true = computed from the true future rewards, which uses information from the future; zero)')
++ap.add_argument('--diag-actions', choices=['zero', 'true', 'true_keep_last'], default='zero',
++                help='diagnosis only: action tokens of the window. zero = all zeros (used for the reported results); '
++                     'true = the true earlier moves of the window (as in training and as the DT baseline gets them), '
++                     'the token of the predicted step set to zero; true_keep_last = also keep the predicted step\'s own '
++                     'token, to check that the causal mask hides it (predictions must equal "true")')
+ ea = ap.parse_args()
+ info = json.load(open(os.path.join(ea.run_dir, 'run_info.json')))
+ args = parser.parse_args([])
+@@ -125,7 +130,13 @@ with torch.no_grad():
+                     S.append(torch.cat([torch.zeros(pad, X.shape[1]), X[idx - h0]]))
+                 else:
+                     S.append(torch.cat([torch.full((pad,), pad_row), (idx - h0).float()]).view(-1, 1))
+-                A.append(torch.zeros(L, 2))
++                if ea.diag_actions == 'zero':
++                    A.append(torch.zeros(L, 2))
++                else:   # earlier moves of the window are past information at step u (label k = move k -> k+1, k < u)
++                    acts = label[idx, :2].clone()
++                    if ea.diag_actions == 'true':
++                        acts[-1] = 0.0
++                    A.append(torch.cat([torch.zeros(pad, 2), acts]))
+                 R.append(torch.cat([torch.zeros(pad), G[idx]]).view(-1, 1))
+                 T.append(torch.cat([torch.zeros(pad, dtype=torch.long), idx % steps]))
+                 M.append(torch.cat([torch.zeros(pad), torch.ones(len(idx))]))
+@@ -172,7 +183,7 @@ res = dict(run_dir=ea.run_dir, epoch=ea.epoch, part=ea.part, rows=[lo, hi], step
+            repeat_error_code=code_error(repeat, true), repeat_error_km=km_error(repeat, true),
+            repeat_defined_share=float(prev_ok.float().mean()), per_car_error_code_p10_p50_p90=np.percentile(per_car, [10, 50, 90]).round(5).tolist(),
+            true_move_km_mean=km_error(torch.stack([torch.zeros(len(true)), true[:, 1]], 1), true))
+-tag = '' if ea.diag_rtg == 'mean' else '_rtg' + ea.diag_rtg
++tag = ('' if ea.diag_rtg == 'mean' else '_rtg' + ea.diag_rtg) + ('' if ea.diag_actions == 'zero' else '_act' + ea.diag_actions)
+ json.dump(res, open(os.path.join(ea.run_dir, 'eval_%s_epoch%03d%s.json' % (ea.part, ea.epoch, tag)), 'w'), indent=1)
+ if ea.save_predictions:
+     torch.save(dict(pred=pred, true=true, prev=prev, prev_ok=prev_ok, deg_mean=deg_mean),
+-- 
+2.39.5 (Apple Git-154)
+

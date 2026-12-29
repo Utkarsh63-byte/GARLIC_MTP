@@ -1,0 +1,2 @@
+code 673ff09, started 2026-12-28 20:10:31, args: --epochs 5 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 0 --dropout 0.1
+best validation epoch 2; finished 2026-12-28 20:55:07

@@ -1,0 +1,10 @@
+start|garlic_main_s0|manhattan|1|2026-12-28 19:03:59
+start|garlic_main_s1|manhattan|2|2026-12-28 19:03:59
+start|garlic_main_s2|manhattan|3|2026-12-28 19:03:59
+failed|garlic_main_s0|manhattan|1|1|10|2026-12-28 19:04:09
+failed|garlic_main_s1|manhattan|2|1|10|2026-12-28 19:04:09
+failed|garlic_main_s2|manhattan|3|1|10|2026-12-28 19:04:09
+start|td3bc_s0|manhattan_b|1|2026-12-28 19:04:09
+start|cql_s0|manhattan_b|2|2026-12-28 19:04:09
+start|dt_s0|manhattan_b|3|2026-12-28 19:04:09
+stopped queue 1 at 2026-12-28 19:27:40 to shorten the remaining jobs (views 8 epochs, alpha 6 epochs); running jobs td3bc_s0 cql_s0 dt_s0 continue

@@ -1,0 +1,33 @@
+From c5a345e579fdf71c6e6331b203be9a854cd2dade Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 17:57:02 +0530
+Subject: [PATCH 03/13] Fix 3: preprocess/05 set every pick-up time to the
+ drop-off time
+
+The first loop read hours, minutes and seconds from dropoff_datetime but wrote them into
+pickup_datetime, so script 14 counted all demand (pick-ups) at drop-off times.
+---
+ preprocess/05.time_format_change.py | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/preprocess/05.time_format_change.py b/preprocess/05.time_format_change.py
+index 4d204fd..281478b 100644
+--- a/preprocess/05.time_format_change.py
++++ b/preprocess/05.time_format_change.py
+@@ -19,9 +19,10 @@ if __name__ == '__main__':
+     print(df.head())
+ 
+     for i in range(0, len(df)):
+-        h = int(df.loc[i, 'dropoff_datetime'][11:13])
+-        m = int(df.loc[i, 'dropoff_datetime'][14:16])
+-        s = int(df.loc[i, 'dropoff_datetime'][17:19])
++        # Fix 3: the pick-up time was computed from dropoff_datetime
++        h = int(df.loc[i, 'pickup_datetime'][11:13])
++        m = int(df.loc[i, 'pickup_datetime'][14:16])
++        s = int(df.loc[i, 'pickup_datetime'][17:19])
+         # print('h:',h, 'm:', m, 's:', s)
+         df.loc[i, 'pickup_datetime'] = 3600 * h + 60 * m + s
+ 
+-- 
+2.39.5 (Apple Git-154)
+

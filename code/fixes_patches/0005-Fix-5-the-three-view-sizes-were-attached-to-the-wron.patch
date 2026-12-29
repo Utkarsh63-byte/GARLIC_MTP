@@ -1,0 +1,39 @@
+From 05f9b47740546fb06729fb8846ed954e64848e0b Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 17:58:00 +0530
+Subject: [PATCH 05/13] Fix 5: the three view sizes were attached to the wrong
+ views
+
+config.py had hg2_radius 5000, hg5_radius 10000, hg10_radius 2000: the set {2, 5, 10} km of the
+paper's main model, but the '2 km' view (hg2) had 5 km cells and the '10 km' view 2 km cells.
+The view names are used for the zone IDs (2001.., 5001.., 10001..) and hg2_radius sets the
+scale of the distance label (distance / (2 x hg2_radius)). Now 2000 / 5000 / 10000.
+The hexagon helper makes cells with area size^2 (side-to-side width about 1.07 x size), close
+to the paper's 'scale of view (diameter)'.
+---
+ config.py | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/config.py b/config.py
+index 5ba5553..e515a9f 100644
+--- a/config.py
++++ b/config.py
+@@ -67,9 +67,12 @@ config_args = {
+         'south-lat':(30.133, 'south boundary of the road network'),
+         'east-lon':(120.301, 'south boundary of the road network'),
+         'west-lon':(120.071, 'south boundary of the road network'),
+-        'hg2_radius':(5000, 'meter'),
+-        'hg5_radius':(10000, 'meter'),
+-        'hg10_radius':(2000, 'meter'),
++        # Fix 5: the sizes were attached to the wrong views (hg2 5000, hg5 10000, hg10 2000).
++        # utils/hexagon_grid.py makes hexagons with area = size^2 (about 1.07 x size from side to side),
++        # so these are the paper's 2 + 5 + 10 km views; the action distance is scaled by 2 x hg2_radius.
++        'hg2_radius':(2000, 'meter'),
++        'hg5_radius':(5000, 'meter'),
++        'hg10_radius':(10000, 'meter'),
+         'city':('hangzhou', ''),
+         'hg2-zones-shp':("data/taxi_zones/hg2/hg2.shp",''),
+         'hg5-zones-shp':("data/taxi_zones/hg5/hg5.shp",''),
+-- 
+2.39.5 (Apple Git-154)
+

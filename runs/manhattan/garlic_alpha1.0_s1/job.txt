@@ -1,0 +1,4 @@
+code f21223c, started 2026-12-29 01:10:30, args: --epochs 4 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 1.0 --views 2,5,10 --seed 1
+best validation epoch 1; finished 2026-12-29 01:26:37
+code f21223c, started 2026-12-29 04:41:15, args: --epochs 4 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 1.0 --views 2,5,10 --seed 1
+best validation epoch 1; finished 2026-12-29 04:41:15

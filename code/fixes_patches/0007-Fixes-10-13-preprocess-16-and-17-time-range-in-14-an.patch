@@ -1,0 +1,278 @@
+From d331bd920897b360b787ece1766f7689379eae3b Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 18:01:58 +0530
+Subject: [PATCH 07/13] Fixes 10-13: preprocess/16 and 17; time range in 14 and
+ 17
+
+Fix 10 (16): zone bit widths came from centralEdges.json (script 10, which needs a SUMO road
+  network); zones without a central road were left out of the count. Now from the zone files.
+Fix 11 (16): a window without GPS got the GeoHash of (lon 0, lat 0) and a label (0, 0, class 1
+  or 0) that looked like a real move. Now state zeros and label class -1 (invalid).
+Fix 12 (16): the label of step t was the move from window t-1 to window t. The state of step t
+  holds the GeoHash (60 bits, centimetre precision) of window t's mean point and the window
+  before holds that of t-1, so the target could be computed from the model's own input. The
+  paper defines a_t as the move 'from time t to t+1'. Now the label of step t is the move from
+  t to t+1 (direction class from the zone change t -> t+1); --label-target current gives back
+  the original target, only to demonstrate the leak.
+Fix 13 (17): zones without a neighbour were missing from the adjacency matrix (built from the
+  edge list) while the features list every zone, so their shapes could differ. Every zone of a
+  view is now a node, in the same order as the features.
+Fix 8 (14, 17): only [time-start, time-end) is used; defaults keep the full day.
+---
+ config.py                          |   1 +
+ preprocess/14.demand_graph.py      |  11 +-
+ preprocess/16.sample_trajectory.py | 163 +++++++++++------------------
+ preprocess/17.sample_graph.py      |   7 +-
+ 4 files changed, 77 insertions(+), 105 deletions(-)
+
+diff --git a/config.py b/config.py
+index ef0044a..d14a1fb 100644
+--- a/config.py
++++ b/config.py
+@@ -124,6 +124,7 @@ config_args = {
+         'time-start':(0, 'preprocess/14-20: first second of the day used (original 0)'),
+         'time-end':(86400, 'preprocess/14-20: end of the part of the day used, in seconds (original 86400)'),
+         'fare-source':('tariff', 'preprocess/15: fare while carrying a passenger: tariff (original, from the GPS distance) or column (FARE column of the GPS table)'),
++        'label-target':('next', "preprocess/16: action of step t = move from t to t+1 ('next', the paper's a_t; Fix 12) or from t-1 to t ('current', the original, which leaks)"),
+         'metric-crs':('EPSG:3857', 'projection for zone sizes and distances; EPSG:3857 (original) is not in ground metres away from the equator, a local UTM zone is'),
+     }
+ }
+diff --git a/preprocess/14.demand_graph.py b/preprocess/14.demand_graph.py
+index 1129427..8c762c5 100644
+--- a/preprocess/14.demand_graph.py
++++ b/preprocess/14.demand_graph.py
+@@ -16,7 +16,7 @@ if __name__ == '__main__':
+     args = parser.parse_args()
+ 
+     TIME_STEP = args.DS_window
+-    TOTOAL_DATETIME = 24 * 3600
++    TOTOAL_DATETIME = 24 * 3600  # Fix 8: replaced by [time-start, time-end) below
+ 
+     df_edge = pd.read_csv('../' + args.tmp_time_change_data)
+     print(df_edge.head())
+@@ -52,8 +52,13 @@ if __name__ == '__main__':
+     for id in g10['id']:
+         region_demand_g10[id] = 0
+         region_supply_g10[id] = 0
+-    for time in range(TOTOAL_DATETIME):
+-        if time % TIME_STEP == 0:
++    # Fix 8 (option): only [time-start, time-end); events before the start are skipped
++    while cnt < len(df_edge) and int(df_edge.loc[cnt, 'pickup_datetime']) < args.time_start:
++        cnt += 1
++    while cnt1 < len(df_edge1) and int(df_edge1.iloc[cnt1, :]['dropoff_datetime']) < args.time_start:
++        cnt1 += 1
++    for time in range(args.time_start, args.time_end):
++        if (time - args.time_start) % TIME_STEP == 0:
+             for id in g2['id']:
+                 f.write(str(timestep)+','+str(id)+','+str(region_demand_g2[id])+','+str(region_supply_g2[id])+'\n')
+                 region_demand_g2[id] = 0
+diff --git a/preprocess/16.sample_trajectory.py b/preprocess/16.sample_trajectory.py
+index 93b2fd8..7901639 100644
+--- a/preprocess/16.sample_trajectory.py
++++ b/preprocess/16.sample_trajectory.py
+@@ -44,115 +44,76 @@ def pos_neg_ids(carIDs, default_val):
+             neg_carIDs.append(carIDs[0])
+     return pos_carID, neg_carIDs
+ 
+-def sample_generate(args, carIDs, df, outfile, fillnan=0):
+-    f = open('../'+args.hg2_central_edge, 'r')
+-    hg2_json = json.load(f)
+-    f.close()
+-    hg2_zone_num = len(hg2_json.keys())
+-    hg2_width = len(dec_to_bin(str(hg2_zone_num)))
+-    f = open('../'+args.hg5_central_edge, 'r')
+-    hg5_json = json.load(f)
+-    f.close()
+-    hg5_zone_num = len(hg5_json.keys())
+-    hg5_width = len(dec_to_bin(str(hg5_zone_num)))
+-    f = open('../'+args.hg10_central_edge, 'r')
+-    hg10_json = json.load(f)
+-    f.close()
+-    hg10_zone_num = len(hg10_json.keys())
+-    hg10_width = len(dec_to_bin(str(hg10_zone_num)))
++def _bits(value, width):
++    return [int(c) for c in dec_to_bin(str(int(value))).zfill(width)]
++
++
++def _zone_count(view):
++    import geopandas as gpd
++    return len(gpd.read_file('../data/taxi_zones/' + view))
+ 
++
++def _move_class(degree):
++    # same direction classes as the original: 1..6 for the six 60-degree sectors
++    for k, edge in enumerate([1/6, 1/3, 1/2, 2/3, 5/6]):
++        if degree < edge:
++            return k + 1
++    return 6
++
++
++def sample_generate(args, carIDs, df, outfile, fillnan=0):
++    """Rewritten (same record layout: data = zone bits + 60 GeoHash bits, label = [dis, degree, class],
++    reward = order fee). Fixes:
++    Fix 10: bit widths from the zone shapefiles; the original counted the keys of centralEdges.json
++            (script 10, which needs a SUMO road network) and left out zones without a central road.
++    Fix 11: a window without GPS gets state zeros and label class -1 (invalid); the original gave it
++            the GeoHash of (lon 0, lat 0) and a label (0, 0, class 1 or 0) that looked like a real move.
++    Fix 12: the label of step t is the move from window t to window t+1 (the paper's a_t, "from time
++            t to t+1"). The original used the move from t-1 to t, which can be computed from the
++            model's own inputs (the GeoHash positions of steps t-1 and t). --label-target current
++            gives the original target back (used only to show the leak)."""
++    hg2_width = len(dec_to_bin(str(_zone_count('hg2'))))
++    hg5_width = len(dec_to_bin(str(_zone_count('hg5'))))
++    hg10_width = len(dec_to_bin(str(_zone_count('hg10'))))
++    n_win = int((args.time_end - args.time_start) // args.rebalance_time)
++    geohash = Geohash()
+     data_list = []
+     for id in carIDs:
+-        tmp_df = df[df['vID'] == id].fillna(fillnan)
+-        car_emb:np.array
+-        label_emb:np.array
+-        reward:np.array
+-        print(id)
+-        last_hg2 = 0
+-        for ts in range(int(tmp_df['timestep'].max()) + 1):
+-            r = float(tmp_df.loc[tmp_df['timestep'] == ts, 'orderfee'].values[0])
+-
+-            hg2 = int(tmp_df.loc[tmp_df['timestep'] == ts, 'hg2'].values[0])
+-            hg2_emb_str = dec_to_bin(str(hg2)).zfill(hg2_width)
+-            hg2_emb = []
+-            for i in range(len(hg2_emb_str)):
+-                hg2_emb.append(int(hg2_emb_str[i]))
+-            hg2_emb = np.array(hg2_emb)[np.newaxis, :]
+-            # print('hg2_emb:', hg2_emb)
+-
+-            hg5 = int(tmp_df.loc[tmp_df['timestep'] == ts, 'hg5'].values[0])
+-            hg5_emb_str = dec_to_bin(str(hg5)).zfill(hg5_width)
+-            hg5_emb = []
+-            for i in range(len(hg5_emb_str)):
+-                hg5_emb.append(int(hg5_emb_str[i]))
+-            hg5_emb = np.array(hg5_emb)[np.newaxis, :]
+-            # print('hg5_emb:', hg5_emb)
+-
+-            hg10 = int(tmp_df.loc[tmp_df['timestep'] == ts, 'hg10'].values[0])
+-            hg10_emb_str = dec_to_bin(str(hg10)).zfill(hg10_width)
+-            hg10_emb = []
+-            for i in range(len(hg10_emb_str)):
+-                hg10_emb.append(int(hg10_emb_str[i]))
+-            hg10_emb = np.array(hg10_emb)[np.newaxis, :]
+-            # print('hg10_emb:', hg10_emb)
+-
+-            lon = tmp_df.loc[tmp_df['timestep'] == ts, 'lon'].values[0]
+-            lat = tmp_df.loc[tmp_df['timestep'] == ts, 'lat'].values[0]
+-            geohash = Geohash()
+-            _, geo_emb = geohash.encode(lon=lon, lat=lat, precision=12)
+-            geo_emb = np.array(geo_emb)[np.newaxis, :]
+-            # print('geo_emb:', geo_emb)
+-
+-            dis = tmp_df.loc[tmp_df['timestep'] == ts, 'dis'].values[0]
+-            dis = dis / (args.hg2_radius * 2)
+-            if dis > 1.0:
+-                dis = 1.0
+-            degree = tmp_df.loc[tmp_df['timestep'] == ts, 'degree'].values[0]
+-
+-            degree = degree / (2 * math.pi)
+-            label = -1
+-            if last_hg2 > 0:
+-                if last_hg2 != hg2:
+-                    if degree < 1/6:
+-                        label = 1
+-                    elif degree < 1/3:
+-                        label = 2
+-                    elif degree < 1/2:
+-                        label = 3
+-                    elif degree < 2/3:
+-                        label = 4
+-                    elif degree < 5/6:
+-                        label = 5
+-                    else:
+-                        label = 6
+-                else:
+-                    label = 0
+-
+-
+-            emb_one_step = np.concatenate((hg2_emb, hg5_emb, hg10_emb, geo_emb), axis=1)
+-            if ts == 0:
+-                car_emb = emb_one_step
+-                label_emb = np.array([dis, degree, label])[np.newaxis, :]
+-                reward = np.array([r])
+-            else:
+-                car_emb = np.concatenate((car_emb, emb_one_step), axis=0)
+-                tmp_label_emb = np.array([dis, degree, label])[np.newaxis, :]
+-                label_emb = np.concatenate((label_emb, tmp_label_emb), axis=0)
+-                tmp_reward = np.array([r])
+-                reward = np.concatenate((reward, tmp_reward), axis=0)
+-            last_hg2 = hg2
+-        data_list.append({'id':id[3:],'data':car_emb, 'label': label_emb, 'reward':reward})
+-        # print('car_emb:', car_emb)
+-        print('car_emb_shape:', car_emb.shape)
+-        # print('label_emb:', label_emb)
+-        print('label_emb_shape:', label_emb.shape)
+-        print('reward_shape:', reward.shape)
++        tmp_df = df[df['vID'] == id].set_index('timestep')
++        rows = {}
++        for ts, r in tmp_df.iterrows():
++            if pd.notna(r['hg2']) and pd.notna(r['lon']):
++                rows[int(ts)] = r
++        car_emb, label_emb, reward = [], [], []
++        for ts in range(n_win):
++            r = rows.get(ts)
++            if r is None:
++                car_emb.append([0] * (hg2_width + hg5_width + hg10_width + 60))
++                label_emb.append([0.0, 0.0, -1])
++                reward.append(0.0)
++                continue
++            _, geo = geohash.encode(lon=float(r['lon']), lat=float(r['lat']), precision=12)
++            car_emb.append(_bits(r['hg2'], hg2_width) + _bits(r['hg5'], hg5_width) + _bits(r['hg10'], hg10_width) + list(geo))
++            reward.append(float(r['orderfee']) if pd.notna(r['orderfee']) else 0.0)
++            if args.label_target == 'next':
++                nxt, src, z0 = rows.get(ts + 1), rows.get(ts + 1), r['hg2']
++            else:   # original: the move that ended at window ts
++                nxt, src, z0 = (r if rows.get(ts - 1) is not None else None), r, (rows[ts - 1]['hg2'] if rows.get(ts - 1) is not None else None)
++            if nxt is None or pd.isna(src['dis']) or pd.isna(src['degree']):
++                label_emb.append([0.0, 0.0, -1])
++                continue
++            dis = min(float(src['dis']) / (args.hg2_radius * 2), 1.0)
++            degree = float(src['degree']) / (2 * math.pi)
++            z1 = nxt['hg2'] if args.label_target == 'next' else r['hg2']
++            label_emb.append([dis, degree, 0 if int(z0) == int(z1) else _move_class(degree)])
++        data_list.append({'id': id[3:], 'data': np.array(car_emb), 'label': np.array(label_emb, dtype=float),
++                          'reward': np.array(reward, dtype=float)})
+     f = open(outfile, 'wb')
+     pickle.dump(data_list, f)
+     f.close()
+-
+     return
+ 
++
+ if __name__ == "__main__":
+     args = parser.parse_args()
+ 
+diff --git a/preprocess/17.sample_graph.py b/preprocess/17.sample_graph.py
+index b0c1e55..3e55174 100644
+--- a/preprocess/17.sample_graph.py
++++ b/preprocess/17.sample_graph.py
+@@ -34,6 +34,11 @@ if __name__ == '__main__':
+     # nx.draw_networkx(G10, with_labels=True)
+     # plt.show()
+ 
++    # Fix 13: zones without a neighbour were missing from the adjacency (built from the edge list only)
++    # while the features (script 14) list every zone; now every zone of the view is a node
++    import geopandas as gpd
++    for _G, _v in ((G2, 'hg2'), (G5, 'hg5'), (G10, 'hg10')):
++        _G.add_nodes_from(int(z) for z in gpd.read_file('../data/taxi_zones/' + _v)['id'])
+     nodes2 = list(G2.nodes)
+     sorted_node2 = sort(nodes2)
+     adj_G2 = nx.to_numpy_matrix(G2, nodelist=sorted_node2)
+@@ -58,7 +63,7 @@ if __name__ == '__main__':
+     fea_G2_list = []
+     fea_G5_list = []
+     fea_G10_list = []
+-    for i in range(int(86400/args.rebalance_time)):
++    for i in range(int((args.time_end - args.time_start) / args.rebalance_time)):  # Fix 8
+         df2 = DS_data[(DS_data['timestep'] == i) & (DS_data['zoneID'] <= 4000)]
+         df5 = DS_data[(DS_data['timestep'] == i) & (DS_data['zoneID'] <= 7000) & (DS_data['zoneID'] >= 5000)]
+         df10 = DS_data[(DS_data['timestep'] == i) & (DS_data['zoneID'] >= 10000)]
+-- 
+2.39.5 (Apple Git-154)
+

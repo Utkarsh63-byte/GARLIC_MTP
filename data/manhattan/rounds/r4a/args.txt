@@ -1,0 +1,1 @@
+--offer-prob 0.16 --habit-a 8 --habit-b 2 --fav-bonus 10 --decline-far 0.9 --fav-radius-km 0.4 --dwell-fav-min 15 --on-at-start 0.5 --late-start-max-min 90

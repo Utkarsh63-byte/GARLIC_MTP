@@ -1,0 +1,11 @@
+{"note": "test part, best validation epoch, rtg mean/true/zero", "runs": [
+{"file": "runs/manhattan/garlic_main_s0/eval_test_epoch001.json", "error_code": 0.16611923277378082, "error_km": 0.24254469573497772},
+{"file": "runs/manhattan/garlic_main_s0/eval_test_epoch001_rtgtrue.json", "error_code": 0.166079580783844, "error_km": 0.242893248796463},
+{"file": "runs/manhattan/garlic_main_s0/eval_test_epoch001_rtgzero.json", "error_code": 0.16589361429214478, "error_km": 0.243839830160141},
+{"file": "runs/manhattan/garlic_main_s1/eval_test_epoch001.json", "error_code": 0.16513334214687347, "error_km": 0.32651397585868835},
+{"file": "runs/manhattan/garlic_main_s1/eval_test_epoch001_rtgtrue.json", "error_code": 0.1651274859905243, "error_km": 0.3288859724998474},
+{"file": "runs/manhattan/garlic_main_s1/eval_test_epoch001_rtgzero.json", "error_code": 0.16499164700508118, "error_km": 0.3380468785762787},
+{"file": "runs/manhattan/garlic_main_s2/eval_test_epoch001.json", "error_code": 0.16604457795619965, "error_km": 0.28601402044296265},
+{"file": "runs/manhattan/garlic_main_s2/eval_test_epoch001_rtgtrue.json", "error_code": 0.16604305803775787, "error_km": 0.2859435975551605},
+{"file": "runs/manhattan/garlic_main_s2/eval_test_epoch001_rtgzero.json", "error_code": 0.16597969830036163, "error_km": 0.2880353033542633},
+{}]}

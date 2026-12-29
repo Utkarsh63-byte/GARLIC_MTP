@@ -1,0 +1,3 @@
+tools/garlic_job.sh:40: command not found: test_epoch006.json
+tools/garlic_job.sh:41: parse error near `done'
+garlic_alpha0.6_s1 is being run by another process; skipped

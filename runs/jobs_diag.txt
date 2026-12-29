@@ -1,0 +1,1 @@
+diag_dropout0.1_s0|manhattan|OMP_NUM_THREADS=2 tools/garlic_job.sh manhattan diag_dropout0.1_s0 8 5 "1 2 3 4 5" --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 0 --dropout 0.1

@@ -1,0 +1,10 @@
+G2 fea shape: 4320 x (299, 2)
+G5 fea shape: 4320 x (56, 2)
+G10 fea shape: 4320 x (20, 2)
+Positive data count: 30
+	id: 26WN data shape: (144, 80) label shape: (144, 3) reward shape: (144,)
+Negative data count: 1470
+	id[0]: F8W9 data shape: (144, 80) label shape: (144, 3) reward shape: (144,)
+Total data count: 1500
+	id[0]: 0 data shape: (144, 80) label shape: (144, 3) reward shape: (144,)
+car cnt max: 50

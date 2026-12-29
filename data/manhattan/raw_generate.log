@@ -1,0 +1,77 @@
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/tools/gen/simulate_fleet.py:133: DeprecationWarning: The 'unary_union' attribute is deprecated, use the 'union_all()' method instead.
+  g = zones[zones["LocationID"] == zid].geometry.unary_union
+orders 35911 served 4733 time 1 s

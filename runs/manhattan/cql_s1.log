@@ -1,0 +1,11 @@
+{"step": 2000, "val_error_code": 0.04202380031347275, "val_error_km": 0.2507608234882355, "seconds": 289}
+{"step": 4000, "val_error_code": 0.04386763274669647, "val_error_km": 0.24768470227718353, "seconds": 588}
+{"step": 6000, "val_error_code": 0.053525160998106, "val_error_km": 0.2445705384016037, "seconds": 878}
+{"step": 8000, "val_error_code": 0.06800606101751328, "val_error_km": 0.24426575005054474, "seconds": 1171}
+{"step": 10000, "val_error_code": 0.07458958774805069, "val_error_km": 0.24392984807491302, "seconds": 1456}
+{"step": 12000, "val_error_code": 0.07908949255943298, "val_error_km": 0.2446783483028412, "seconds": 1741}
+{"step": 14000, "val_error_code": 0.08230077475309372, "val_error_km": 0.24636752903461456, "seconds": 2033}
+{"step": 16000, "val_error_code": 0.08370497077703476, "val_error_km": 0.248162180185318, "seconds": 2317}
+{"step": 18000, "val_error_code": 0.08417513221502304, "val_error_km": 0.24840383231639862, "seconds": 2605}
+{"step": 20000, "val_error_code": 0.08527760207653046, "val_error_km": 0.2508608400821686, "seconds": 2872}
+done {"best_step": 2000, "test": {"steps": 1150, "error_code": 0.04120047017931938, "error_km": 0.25738683342933655, "stay_error_code": 0.041982424240627536, "stay_error_km": 0.23957770456798275, "repeat_error_code": 0.02588582275342191, "repeat_error_km": 0.1036168504825677}}

@@ -1,0 +1,90 @@
+{
+ "gps_rows": 3635669,
+ "vehicles_seen": 999,
+ "days": 3,
+ "gps_interval_s_median": 30.0,
+ "orders_in_period": 158617,
+ "served_orders": 85670,
+ "occupied_share": 0.7284,
+ "loaded_trip_gps_km": {
+  "p10": 2.359,
+  "p50": 5.412,
+  "p90": 12.15,
+  "mean": 6.544
+ },
+ "loaded_trip_gps_speed_kmh": {
+  "p10": 20.003,
+  "p50": 26.575,
+  "p90": 37.233,
+  "mean": 27.767
+ },
+ "loaded_trip_route_km": {
+  "p10": 2.521,
+  "p50": 5.573,
+  "p90": 12.324,
+  "mean": 6.71
+ },
+ "loaded_trip_route_speed_kmh": {
+  "p10": 20.131,
+  "p50": 26.816,
+  "p90": 37.718,
+  "mean": 28.043
+ },
+ "mean_speed_all_on_duty_kmh": 25.671,
+ "mean_speed_moving_kmh": 25.811,
+ "empty_gap_min_drop_to_next_pick": {
+  "p10": 3.0,
+  "p50": 6.0,
+  "p90": 8.983,
+  "mean": 7.251
+ },
+ "H1_top3_pickup_share": 0.2012,
+ "H1_top3_share_shuffled_labels": 0.1714,
+ "H1_ratio": 1.174,
+ "Z4_trip_straight_km": {
+  "p10": 1.867,
+  "p50": 4.128,
+  "p90": 9.129,
+  "mean": 4.971
+ },
+ "Z2_served_trips_per_vehicle_day": {
+  "p10": 23.0,
+  "p50": 30.0,
+  "p90": 38.0,
+  "mean": 30.347
+ },
+ "Z3_moving_speed_peak_kmh": 21.99,
+ "Z3_moving_speed_offpeak_kmh": 27.02,
+ "Z5_requests_by_hour_share_of_max": [
+  0.419,
+  0.302,
+  0.201,
+  0.155,
+  0.13,
+  0.173,
+  0.349,
+  0.62,
+  0.812,
+  0.86,
+  0.851,
+  0.882,
+  0.898,
+  0.867,
+  0.864,
+  0.897,
+  0.955,
+  1.0,
+  0.99,
+  0.891,
+  0.818,
+  0.772,
+  0.672,
+  0.516
+ ],
+ "H2_jaccard_same_vehicle_next_day": 0.4346,
+ "H2_jaccard_random_pairs": 0.4114,
+ "H2_ratio": 1.056,
+ "H3_start_time_std_h_mean": 0.419,
+ "H3_duty_hours_per_vehicle_day_mean": 10.728,
+ "H4_empty_trips_same_5km_cell": 0.6011
+}

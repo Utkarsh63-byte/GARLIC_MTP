@@ -1,0 +1,4 @@
+code 673ff09, started 2026-12-28 19:57:16, args: --epochs 15 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 1
+code 673ff09, started 2026-12-28 21:27:26, args: --epochs 15 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 1
+resuming after epoch 13 (optimizer and schedule state restored; Python random state not saved)
+best validation epoch 1; finished 2026-12-28 21:38:15

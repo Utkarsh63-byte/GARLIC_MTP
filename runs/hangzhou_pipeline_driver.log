@@ -1,0 +1,14 @@
+rsync: mkdir "/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w1/GARLIC" failed: No such file or directory (2)
+rsync error: error in file IO (code 11) at /AppleInternal/Library/BuildRoots/e0873e53-5185-11ef-9a51-9ab6d782fe32/Library/Caches/com.apple.xbs/Sources/rsync/rsync/main.c(545) [receiver=2.6.9]
+rsync: error: poll: hangup
+rsync: mkdir "/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w2/GARLIC" failed: No such file or directory (2)
+rsync error: error in file IO (code 11) at /AppleInternal/Library/BuildRoots/e0873e53-5185-11ef-9a51-9ab6d782fe32/Library/Caches/com.apple.xbs/Sources/rsync/rsync/main.c(545) [receiver=2.6.9]
+rsync: error: poll: hangup
+rsync: mkdir "/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w3/GARLIC" failed: No such file or directory (2)
+rsync error: error in file IO (code 11) at /AppleInternal/Library/BuildRoots/e0873e53-5185-11ef-9a51-9ab6d782fe32/Library/Caches/com.apple.xbs/Sources/rsync/rsync/main.c(545) [receiver=2.6.9]
+rsync: error: poll: hangup
+step:cd:3: no such file or directory: /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w3/GARLIC/preprocess
+step:cd:3: no such file or directory: /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w2/GARLIC/preprocess
+step:cd:3: no such file or directory: /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w1/GARLIC/preprocess
+tools/run_hangzhou_pipeline.sh:19: no matches found: /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w1/GARLIC/data/preprocess/09[0-9][0-9]/
+tools/run_hangzhou_pipeline.sh:20: no matches found: /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/hangzhou_w1/GARLIC/data/preprocess/09[0-9][0-9]

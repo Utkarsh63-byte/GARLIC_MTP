@@ -1,0 +1,1 @@
+--days 3 --habit-a 6 --habit-b 2 --decline-far 0.8 --fav-near-m 2000 --fav-bonus 3

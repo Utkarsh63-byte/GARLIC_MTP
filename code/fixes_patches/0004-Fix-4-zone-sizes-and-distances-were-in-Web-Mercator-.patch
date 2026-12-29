@@ -1,0 +1,101 @@
+From 3c6120736b9beee8d124daea4fd39c80ea132ad8 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 17:57:47 +0530
+Subject: [PATCH 04/13] Fix 4: zone sizes and distances were in Web-Mercator
+ units, not metres
+
+preprocess/07 builds the hexagons in EPSG:3857 and 04, 15 and utils/taxi_utils.py measure
+trip and move distances there. EPSG:3857 lengths are ground lengths divided by cos(latitude):
+16% too long in Hangzhou (30.3 deg N) and 32% in New York (40.7 deg N). So a '2 km' view had
+smaller cells on the ground, and the distance labels and fares were inflated. New option
+--metric-crs (default EPSG:3857 = original); the runs use the local UTM zone (EPSG:32651
+Hangzhou, EPSG:32618 New York), which is in ground metres.
+---
+ config.py                               | 1 +
+ preprocess/04.demand_data_selection.py  | 2 +-
+ preprocess/07.hexagon_grids_generate.py | 2 +-
+ preprocess/15.data_sample.py            | 4 ++--
+ utils/taxi_utils.py                     | 4 ++--
+ 5 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/config.py b/config.py
+index 707a0ec..5ba5553 100644
+--- a/config.py
++++ b/config.py
+@@ -117,6 +117,7 @@ config_args = {
+         'plate-prefix':('浙AT', 'preprocess/00 keeps plates starting with this (original: 浙AT)'),
+         'min-gps-rows':(200, 'preprocess/03 keeps taxis with at least this many GPS rows (original 200)'),
+         'select-min-rows':(300, 'preprocess/15 picks cars with more than this many GPS rows (original 300)'),
++        'metric-crs':('EPSG:3857', 'projection for zone sizes and distances; EPSG:3857 (original) is not in ground metres away from the equator, a local UTM zone is'),
+     }
+ }
+ 
+diff --git a/preprocess/04.demand_data_selection.py b/preprocess/04.demand_data_selection.py
+index 203f6ec..4f2a0fa 100644
+--- a/preprocess/04.demand_data_selection.py
++++ b/preprocess/04.demand_data_selection.py
+@@ -23,7 +23,7 @@ if __name__ == '__main__':
+     # 设置经纬度起点坐标系
+     in_proj = pyproj.CRS('EPSG:4326')
+     # 设置投影坐标系
+-    out_proj = pyproj.CRS('EPSG:3857')
++    out_proj = pyproj.CRS(args.metric_crs)  # Fix 4: was EPSG:3857
+     project = pyproj.Transformer.from_crs(in_proj, out_proj, always_xy=True).transform
+     project_inv = pyproj.Transformer.from_crs(out_proj, in_proj, always_xy=True).transform
+ 
+diff --git a/preprocess/07.hexagon_grids_generate.py b/preprocess/07.hexagon_grids_generate.py
+index ff45f3a..6b41f69 100644
+--- a/preprocess/07.hexagon_grids_generate.py
++++ b/preprocess/07.hexagon_grids_generate.py
+@@ -51,7 +51,7 @@ if __name__ == '__main__':
+                                 index=['all_area'],  # 构建一个索引字段
+                                 crs='EPSG:4326',  # 坐标系是：WGS 1984
+                                 )
+-    all_areas = all_areas.to_crs('EPSG:3857')
++    all_areas = all_areas.to_crs(args.metric_crs)  # Fix 4: was EPSG:3857
+     all_areas.to_file('../data/taxi_zones/all')
+     all_areas.plot()
+     # plt.show()
+diff --git a/preprocess/15.data_sample.py b/preprocess/15.data_sample.py
+index ee748db..3ef8eb7 100644
+--- a/preprocess/15.data_sample.py
++++ b/preprocess/15.data_sample.py
+@@ -85,7 +85,7 @@ if __name__ == '__main__':
+     # 设置经纬度起点坐标系
+     in_proj = pyproj.CRS('EPSG:4326')
+     # 设置投影坐标系
+-    out_proj = pyproj.CRS('EPSG:3857')
++    out_proj = pyproj.CRS(args.metric_crs)  # Fix 4: was EPSG:3857
+     project = pyproj.Transformer.from_crs(in_proj, out_proj, always_xy=True).transform
+     project_inv = pyproj.Transformer.from_crs(out_proj, in_proj, always_xy=True).transform
+ 
+@@ -96,7 +96,7 @@ if __name__ == '__main__':
+     f = open('../data/preprocess/taxi_region_data.csv', 'w', encoding='utf8')
+     f.write('timestep,vID,hg2,hg5,hg10,lon,lat,dis,degree,orderdis,orderfee\n')
+ 
+-    taxis = Taxis()
++    taxis = Taxis(args.metric_crs)  # Fix 4
+ 
+     for id in carIDs:
+         print('carID:', id)
+diff --git a/utils/taxi_utils.py b/utils/taxi_utils.py
+index c86e2fc..e1490d9 100644
+--- a/utils/taxi_utils.py
++++ b/utils/taxi_utils.py
+@@ -15,11 +15,11 @@ import pyproj
+ from shapely.ops import transform
+ 
+ class Taxis:
+-    def __init__(self):
++    def __init__(self, metric_crs='EPSG:3857'):  # Fix 4: projection as a parameter
+         # 设置经纬度起点坐标系
+         in_proj = pyproj.CRS('EPSG:4326')
+         # 设置投影坐标系
+-        out_proj = pyproj.CRS('EPSG:3857')
++        out_proj = pyproj.CRS(metric_crs)
+         self.project = pyproj.Transformer.from_crs(in_proj, out_proj, always_xy=True).transform
+         self.project_inv = pyproj.Transformer.from_crs(out_proj, in_proj, always_xy=True).transform
+ 
+-- 
+2.39.5 (Apple Git-154)
+

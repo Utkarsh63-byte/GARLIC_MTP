@@ -1,0 +1,12 @@
+code: 7111c9d copied to /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/work/manhattan/GARLIC
+setup 07.hexagon_grids_generate.py exit=0 8s
+setup 09.adjacency_zones_relation_find.py exit=0 5s
+20180424 00.taxi_id_file.py exit=0 1s
+20180424 03.data_filter.py exit=0 2s
+20180424 04.demand_data_selection.py exit=0 3s
+20180424 05.time_format_change.py exit=0 2s
+20180424 14.demand_graph.py exit=0 10s
+20180424 15.data_sample.py exit=0 14s
+20180424 16.sample_trajectory.py exit=0 2s
+20180424 17.sample_graph.py exit=0 1s
+combine 20.multi_days_data_combine.py exit=0 1s

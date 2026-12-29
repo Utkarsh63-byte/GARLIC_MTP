@@ -1,0 +1,9 @@
+start|garlic_main_s0|hangzhou|1|2026-12-28 20:15:23
+start|td3bc_s0|hangzhou_b|1|2026-12-28 20:15:23
+failed|td3bc_s0|hangzhou_b|1|1|10|2026-12-28 20:15:33
+start|cql_s0|hangzhou_b|1|2026-12-28 20:15:33
+failed|cql_s0|hangzhou_b|1|1|10|2026-12-28 20:15:43
+start|dt_s0|hangzhou_b|1|2026-12-28 20:15:43
+failed|dt_s0|hangzhou_b|1|1|10|2026-12-28 20:15:53
+start|garlic_main_s1|hangzhou|2|2026-12-28 20:15:53
+baseline jobs failed at 20:15 (split.json missing in work/hangzhou/GARLIC: its code copy predated utils/repro_train.py); re-queued in runs/jobs_hangzhou_b.txt at 2026-12-28 20:24:04

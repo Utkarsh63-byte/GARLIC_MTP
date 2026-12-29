@@ -1,0 +1,52 @@
+{
+ "source": "code/GARLIC_original/data.zip (data/hangzhou)",
+ "size": {
+  "cars": 50,
+  "days_per_car": [
+   13
+  ],
+  "steps_per_day": [
+   144
+  ],
+  "state_values_per_step": [
+   73
+  ],
+  "zones_per_view": [
+   38,
+   12,
+   5
+  ],
+  "zone_feature_steps": [
+   1872,
+   1872,
+   1872
+  ]
+ },
+ "days_are_copies": {
+  "day_pairs_compared": 600,
+  "identical_day_pairs": 600,
+  "zone_features_identical_every_day": true
+ },
+ "label_distance_scale": {
+  "median_move_over_label_m": 2000.0,
+  "p10_p90": [
+   1997.6,
+   2002.5
+  ],
+  "released_config_scale_m": 10000,
+  "note": "label = Web-Mercator move length / scale, capped at 1; config.py gives hg2_radius 5000, i.e. scale 10000"
+ },
+ "leak_test_A_first_day": {
+  "steps": 3430,
+  "share_label_computed_from_input_within_0_001": 0.9714,
+  "error_code_computed": 0.002056
+ },
+ "positions_first_day": {
+  "steps": 7200,
+  "geohash_at_0_0": 561,
+  "share_at_0_0": 0.0779,
+  "steps_with_a_position": 6589,
+  "outside_hangzhou_region": 155,
+  "region": "lon 119.0-121.5, lat 29.5-31.0"
+ }
+}

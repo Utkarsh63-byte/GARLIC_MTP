@@ -1,0 +1,77 @@
+{
+ "gps_rows": 73585,
+ "vehicles_seen": 350,
+ "days": 1,
+ "gps_interval_s_median": 60.0,
+ "orders_in_period": 35911,
+ "served_orders": 4134,
+ "occupied_share": 0.6207,
+ "loaded_trip_gps_km": {
+  "p10": 0.791,
+  "p50": 1.846,
+  "p90": 4.305,
+  "mean": 2.25
+ },
+ "loaded_trip_gps_speed_kmh": {
+  "p10": 9.091,
+  "p50": 13.882,
+  "p90": 20.605,
+  "mean": 14.572
+ },
+ "loaded_trip_route_km": {
+  "p10": 0.966,
+  "p50": 2.076,
+  "p90": 4.667,
+  "mean": 2.522
+ },
+ "loaded_trip_route_speed_kmh": {
+  "p10": 9.041,
+  "p50": 13.584,
+  "p90": 20.293,
+  "mean": 14.348
+ },
+ "mean_speed_all_on_duty_kmh": 12.059,
+ "mean_speed_moving_kmh": 12.661,
+ "empty_gap_min_drop_to_next_pick": {
+  "p10": 4.555,
+  "p50": 5.417,
+  "p90": 8.995,
+  "mean": 6.362
+ },
+ "H1_top3_pickup_share": 0.4744,
+ "H1_top3_share_shuffled_labels": 0.4453,
+ "H1_ratio": 1.065,
+ "served_per_10min": [
+  177,
+  104,
+  140,
+  155,
+  158,
+  170,
+  164,
+  200,
+  186,
+  181,
+  199,
+  183,
+  215,
+  195,
+  204,
+  206,
+  178,
+  187,
+  191,
+  186,
+  212,
+  181,
+  136,
+  26
+ ],
+ "M3_corr_with_real": 0.141,
+ "served_real_distance_km": {
+  "p10": 0.966,
+  "p50": 2.076,
+  "p90": 4.667,
+  "mean": 2.514
+ }
+}

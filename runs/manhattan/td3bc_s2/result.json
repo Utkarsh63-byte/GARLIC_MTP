@@ -1,0 +1,89 @@
+{
+ "method": "td3bc",
+ "seed": 2,
+ "steps": 50000,
+ "state_dim": 181,
+ "val_curve": [
+  {
+   "step": 5000,
+   "val_error_code": 0.08038275688886642,
+   "val_error_km": 0.7035216093063354,
+   "seconds": 31
+  },
+  {
+   "step": 10000,
+   "val_error_code": 0.08023230731487274,
+   "val_error_km": 0.5788105726242065,
+   "seconds": 63
+  },
+  {
+   "step": 15000,
+   "val_error_code": 0.07852469384670258,
+   "val_error_km": 0.5307381749153137,
+   "seconds": 103
+  },
+  {
+   "step": 20000,
+   "val_error_code": 0.077239491045475,
+   "val_error_km": 0.5101056098937988,
+   "seconds": 135
+  },
+  {
+   "step": 25000,
+   "val_error_code": 0.07481453567743301,
+   "val_error_km": 0.4512598216533661,
+   "seconds": 166
+  },
+  {
+   "step": 30000,
+   "val_error_code": 0.07447490841150284,
+   "val_error_km": 0.44691649079322815,
+   "seconds": 207
+  },
+  {
+   "step": 35000,
+   "val_error_code": 0.07316529750823975,
+   "val_error_km": 0.4399518370628357,
+   "seconds": 252
+  },
+  {
+   "step": 40000,
+   "val_error_code": 0.07226494699716568,
+   "val_error_km": 0.437543660402298,
+   "seconds": 294
+  },
+  {
+   "step": 45000,
+   "val_error_code": 0.07158001512289047,
+   "val_error_km": 0.42724430561065674,
+   "seconds": 349
+  },
+  {
+   "step": 50000,
+   "val_error_code": 0.07058048993349075,
+   "val_error_km": 0.4187847971916199,
+   "seconds": 392
+  }
+ ],
+ "best_val_step": 50000,
+ "best_val_error_code": 0.07058048993349075,
+ "test_at_best_val": {
+  "steps": 1150,
+  "error_code": 0.07110102474689484,
+  "error_km": 0.40131279826164246,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "test_at_last": {
+  "steps": 1150,
+  "error_code": 0.07110102474689484,
+  "error_km": 0.40131279826164246,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "seconds": 392
+}

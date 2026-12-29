@@ -1,0 +1,12 @@
+garlic_main_s0|hangzhou|OMP_NUM_THREADS=3 tools/garlic_job.sh hangzhou garlic_main_s0 {slot} 6 "2 4 6" --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 0
+td3bc_s0|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py td3bc work/hangzhou/GARLIC runs/hangzhou/td3bc_s0 0 50000 5 > runs/hangzhou/td3bc_s0.log 2>&1
+cql_s0|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py cql work/hangzhou/GARLIC runs/hangzhou/cql_s0 0 10000 5 > runs/hangzhou/cql_s0.log 2>&1
+dt_s0|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py dt work/hangzhou/GARLIC runs/hangzhou/dt_s0 0 10000 5 > runs/hangzhou/dt_s0.log 2>&1
+garlic_main_s1|hangzhou|OMP_NUM_THREADS=3 tools/garlic_job.sh hangzhou garlic_main_s1 {slot} 6 "2 4 6" --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 1
+td3bc_s1|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py td3bc work/hangzhou/GARLIC runs/hangzhou/td3bc_s1 1 50000 5 > runs/hangzhou/td3bc_s1.log 2>&1
+cql_s1|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py cql work/hangzhou/GARLIC runs/hangzhou/cql_s1 1 10000 5 > runs/hangzhou/cql_s1.log 2>&1
+dt_s1|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py dt work/hangzhou/GARLIC runs/hangzhou/dt_s1 1 10000 5 > runs/hangzhou/dt_s1.log 2>&1
+garlic_main_s2|hangzhou|OMP_NUM_THREADS=3 tools/garlic_job.sh hangzhou garlic_main_s2 {slot} 6 "2 4 6" --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 2
+td3bc_s2|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py td3bc work/hangzhou/GARLIC runs/hangzhou/td3bc_s2 2 50000 5 > runs/hangzhou/td3bc_s2.log 2>&1
+cql_s2|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py cql work/hangzhou/GARLIC runs/hangzhou/cql_s2 2 10000 5 > runs/hangzhou/cql_s2.log 2>&1
+dt_s2|hangzhou_b|OMP_NUM_THREADS=2 envs/garlic/bin/python baselines/run_baseline.py dt work/hangzhou/GARLIC runs/hangzhou/dt_s2 2 10000 5 > runs/hangzhou/dt_s2.log 2>&1

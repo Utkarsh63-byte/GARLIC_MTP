@@ -1,0 +1,20 @@
+{
+ "note": "Hangzhou seed 2, test part, best validation epoch 4; return-to-go mean (normal) / true future / zero",
+ "runs": [
+  {
+   "file": "runs/hangzhou/garlic_main_s2/eval_test_epoch004.json",
+   "error_code": 0.15605366230010986,
+   "error_km": 3.2988052368164062
+  },
+  {
+   "file": "runs/hangzhou/garlic_main_s2/eval_test_epoch004_rtgtrue.json",
+   "error_code": 0.1561625897884369,
+   "error_km": 3.2984983921051025
+  },
+  {
+   "file": "runs/hangzhou/garlic_main_s2/eval_test_epoch004_rtgzero.json",
+   "error_code": 0.15751586854457855,
+   "error_km": 3.2880051136016846
+  }
+ ]
+}

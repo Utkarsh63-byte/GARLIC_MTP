@@ -1,0 +1,262 @@
+From ee63c27778380045d49c0287ef0d709597f035b6 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 17:56:03 +0530
+Subject: [PATCH 01/13] Fix 1 (addition): read the raw GPS tables from SQLite;
+ thresholds as options
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The preprocessing needs a MySQL server holding the raw tables, which is not provided.
+utils/db.py connect(args) returns the MySQL connection as before, or with
+--db-backend sqlite --sqlite-file F an SQLite connection that answers the same queries
+(rows as tuples or dicts, GPS_TIME as datetime). Used by preprocess/00, 03, 04, 15.
+New options with the original values as defaults: --plate-prefix (00 keeps plates that
+start with it; original "浙AT"), --min-gps-rows (03, original 200), --select-min-rows
+(15, original 300). The Manhattan data has at most 240 GPS rows per taxi (one per minute
+over 4 hours), so the original thresholds would drop most or all taxis.
+---
+ config.py                              |  8 ++++
+ preprocess/00.taxi_id_file.py          |  7 ++--
+ preprocess/03.data_filter.py           |  7 ++--
+ preprocess/04.demand_data_selection.py |  5 ++-
+ preprocess/15.data_sample.py           | 13 +++----
+ utils/db.py                            | 54 ++++++++++++++++++++++++++
+ 6 files changed, 78 insertions(+), 16 deletions(-)
+ create mode 100644 utils/db.py
+
+diff --git a/config.py b/config.py
+index fa6538d..707a0ec 100644
+--- a/config.py
++++ b/config.py
+@@ -109,6 +109,14 @@ config_args = {
+         'passwd':('123456', 'mysql user password'),
+         'db':('mytest', 'mysql database name'),
+         'table':('taxi_run_20170930', 'mysql data table')
++    },
++    # added for the reproduction; every default keeps the original behaviour
++    'repro_config':{
++        'db-backend':('mysql', 'raw GPS tables from mysql (original) or sqlite'),
++        'sqlite-file':('', 'SQLite file used with --db-backend sqlite'),
++        'plate-prefix':('浙AT', 'preprocess/00 keeps plates starting with this (original: 浙AT)'),
++        'min-gps-rows':(200, 'preprocess/03 keeps taxis with at least this many GPS rows (original 200)'),
++        'select-min-rows':(300, 'preprocess/15 picks cars with more than this many GPS rows (original 300)'),
+     }
+ }
+ 
+diff --git a/preprocess/00.taxi_id_file.py b/preprocess/00.taxi_id_file.py
+index a769864..9cd5de3 100644
+--- a/preprocess/00.taxi_id_file.py
++++ b/preprocess/00.taxi_id_file.py
+@@ -8,6 +8,7 @@
+ # @Software: PyCharm
+ 
+ import pymysql
++from utils.db import connect as db_connect  # added: optional SQLite source
+ from config import parser
+ from utils.sql_query import sql_to_file
+ 
+@@ -17,10 +18,10 @@ if __name__ == '__main__':
+     data_dir = '../data/preprocess'
+     file_name = 'taxi_id.csv'
+ 
+-    conn = pymysql.Connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db)
++    conn = db_connect(args)
+     cursor = conn.cursor()
+ 
+-    sql_str = 'select distinct PLA_NO from ' + args.table + ' where PLA_NO like "浙AT%"'
++    sql_str = 'select distinct PLA_NO from ' + args.table + ' where PLA_NO like "' + args.plate_prefix + '%"'
+ 
+     flag = True
+     count_down = 5
+@@ -37,7 +38,7 @@ if __name__ == '__main__':
+         except Exception as e:
+             print(e)
+             # reconnect to the database
+-            conn = pymysql.Connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db)
++            conn = db_connect(args)
+             cursor = conn.cursor()
+             flag = True
+             count_down -= 1
+diff --git a/preprocess/03.data_filter.py b/preprocess/03.data_filter.py
+index 23e3b95..217e718 100644
+--- a/preprocess/03.data_filter.py
++++ b/preprocess/03.data_filter.py
+@@ -8,6 +8,7 @@
+ # @Software: PyCharm
+ 
+ import pymysql
++from utils.db import connect as db_connect  # added: optional SQLite source
+ import pandas as pd
+ from config import parser
+ from utils.sql_query import sql_to_file
+@@ -17,7 +18,7 @@ if __name__ == '__main__':
+ 
+     taxiid = pd.read_csv('../data/preprocess/taxi_id.csv')
+ 
+-    conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db, cursorclass=pymysql.cursors.DictCursor)
++    conn = db_connect(args, dict_cursor=True)
+     cursor = conn.cursor()
+ 
+     data_count = {}
+@@ -49,7 +50,7 @@ if __name__ == '__main__':
+             except Exception as e:
+                 print(e)
+                 # reconnect to the database
+-                conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db, cursorclass=pymysql.cursors.DictCursor)
++                conn = db_connect(args, dict_cursor=True)
+                 cursor = conn.cursor()
+                 flag = True
+                 count_down -= 1
+@@ -64,7 +65,7 @@ if __name__ == '__main__':
+         f.write('id,taxi_id\n')
+         for k, v in sorted_data:
+             print(k, '\t', v)
+-            if v < 200:
++            if v < args.min_gps_rows:  # added option (original 200)
+                 break
+             f.write(str(cnt)+',\"'+str(k) + '\"\n')
+             cnt += 1
+diff --git a/preprocess/04.demand_data_selection.py b/preprocess/04.demand_data_selection.py
+index 6cbbe77..bef2cb8 100644
+--- a/preprocess/04.demand_data_selection.py
++++ b/preprocess/04.demand_data_selection.py
+@@ -9,6 +9,7 @@
+ import math
+ 
+ import pymysql
++from utils.db import connect as db_connect  # added: optional SQLite source
+ import pandas as pd
+ from config import parser
+ from utils.sql_query import sql_to_file
+@@ -31,7 +32,7 @@ if __name__ == '__main__':
+     fw = open('../' + args.ori_data, 'w', encoding='utf8')
+     fw.write('VID,pickup_datetime,dropoff_datetime,pickup_longitude,pickup_latitude,dropoff_longitude,dropoff_latitude,distance,fee\n')
+ 
+-    conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db, cursorclass=pymysql.cursors.DictCursor)
++    conn = db_connect(args, dict_cursor=True)
+     cursor = conn.cursor()
+ 
+     data_count = {}
+@@ -98,7 +99,7 @@ if __name__ == '__main__':
+             except Exception as e:
+                 print(e)
+                 # reconnect to the database
+-                conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db, cursorclass=pymysql.cursors.DictCursor)
++                conn = db_connect(args, dict_cursor=True)
+                 cursor = conn.cursor()
+                 flag = True
+                 count_down -= 1
+diff --git a/preprocess/15.data_sample.py b/preprocess/15.data_sample.py
+index 81caf7c..ee748db 100644
+--- a/preprocess/15.data_sample.py
++++ b/preprocess/15.data_sample.py
+@@ -11,6 +11,7 @@ import math
+ import pickle
+ 
+ import pymysql
++from utils.db import connect as db_connect  # added: optional SQLite source
+ import pandas as pd
+ import geopandas as gpd
+ import pyproj
+@@ -26,8 +27,7 @@ if __name__ == '__main__':
+ 
+     taxiid = pd.read_csv('../data/preprocess/taxi_id.csv')
+ 
+-    conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db,
+-                           cursorclass=pymysql.cursors.DictCursor)
++    conn = db_connect(args, dict_cursor=True)
+     cursor = conn.cursor()
+ 
+     data_count = {}
+@@ -52,14 +52,13 @@ if __name__ == '__main__':
+ 
+                 df = res.iloc[:, :2]
+                 duplicated_sum = df.duplicated().sum()
+-                if duplicated_sum < 400 and row_sum > 300:
++                if duplicated_sum < 400 and row_sum > args.select_min_rows:  # added option (original 300)
+                     data_count[taxiid.iloc[i, 0]] = len(res)
+ 
+             except Exception as e:
+                 print(e)
+                 # reconnect to the database
+-                conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db,
+-                                       cursorclass=pymysql.cursors.DictCursor)
++                conn = db_connect(args, dict_cursor=True)
+                 cursor = conn.cursor()
+                 flag = True
+                 count_down -= 1
+@@ -111,9 +110,7 @@ if __name__ == '__main__':
+                 result = cursor.fetchall()
+             except Exception as e:
+                 print(e)
+-                conn = pymysql.connect(host=args.host, port=args.port, user=args.usr, password=args.passwd,
+-                                       db=args.db,
+-                                       cursorclass=pymysql.cursors.DictCursor)
++                conn = db_connect(args, dict_cursor=True)
+                 cursor = conn.cursor()
+                 flag = True
+                 count_down -= 1
+diff --git a/utils/db.py b/utils/db.py
+new file mode 100644
+index 0000000..961e869
+--- /dev/null
++++ b/utils/db.py
+@@ -0,0 +1,54 @@
++# -*- coding: utf-8 -*-
++# Added for the reproduction (not part of the authors' code).
++# The preprocessing scripts read the raw GPS tables from a MySQL server that is not provided.
++# connect(args) returns a MySQL connection as before (default), or, with --db-backend sqlite
++# --sqlite-file F, an SQLite connection that behaves the same way for the queries the scripts use:
++# cursor().execute(sql), fetchall(), rows as tuples or (dict_cursor=True) as dicts, GPS_TIME as datetime.
++import datetime
++import sqlite3
++
++
++class _Cursor:
++    def __init__(self, conn, dict_rows):
++        self._c = conn.cursor()
++        self._dict = dict_rows
++
++    def execute(self, sql, params=()):
++        self._c.execute(sql, params)
++        return self
++
++    def fetchall(self):
++        cols = [d[0] for d in self._c.description]
++        out = []
++        for row in self._c.fetchall():
++            row = list(row)
++            for i, c in enumerate(cols):
++                if c == 'GPS_TIME' and isinstance(row[i], str):
++                    row[i] = datetime.datetime.strptime(row[i], '%Y-%m-%d %H:%M:%S')
++            out.append(dict(zip(cols, row)) if self._dict else tuple(row))
++        return out
++
++    def close(self):
++        self._c.close()
++
++
++class _SqliteConn:
++    def __init__(self, path, dict_rows):
++        self._conn = sqlite3.connect(path)
++        self._dict = dict_rows
++
++    def cursor(self):
++        return _Cursor(self._conn, self._dict)
++
++    def close(self):
++        self._conn.close()
++
++
++def connect(args, dict_cursor=False):
++    if getattr(args, 'db_backend', 'mysql') == 'sqlite':
++        return _SqliteConn(args.sqlite_file, dict_cursor)
++    import pymysql
++    kw = dict(host=args.host, port=args.port, user=args.usr, password=args.passwd, db=args.db)
++    if dict_cursor:
++        kw['cursorclass'] = pymysql.cursors.DictCursor
++    return pymysql.connect(**kw)
+-- 
+2.39.5 (Apple Git-154)
+

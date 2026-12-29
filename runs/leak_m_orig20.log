@@ -1,0 +1,10 @@
+G2 fea shape: 240 x (40, 2)
+G5 fea shape: 240 x (9, 2)
+G10 fea shape: 240 x (5, 2)
+Positive data count: 1
+	id: 0350 data shape: (240, 73) label shape: (240, 3) reward shape: (240,)
+Negative data count: 49
+	id[0]: 0349 data shape: (240, 73) label shape: (240, 3) reward shape: (240,)
+Total data count: 50
+	id[0]: 0 data shape: (240, 73) label shape: (240, 3) reward shape: (240,)
+car cnt max: 50

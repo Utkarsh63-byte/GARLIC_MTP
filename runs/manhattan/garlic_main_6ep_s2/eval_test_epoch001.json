@@ -1,0 +1,24 @@
+{
+ "run_dir": "../../../runs/manhattan/garlic_main_s2",
+ "epoch": 1,
+ "part": "test",
+ "rows": [
+  216,
+  240
+ ],
+ "steps": 1150,
+ "error_code": 0.16604457795619965,
+ "error_km": 0.28601402044296265,
+ "geoloss": 0.07793968915939331,
+ "stay_error_code": 0.04198242351412773,
+ "stay_error_km": 0.23957769572734833,
+ "repeat_error_code": 0.025885822251439095,
+ "repeat_error_km": 0.1036168560385704,
+ "repeat_defined_share": 1.0,
+ "per_car_error_code_p10_p50_p90": [
+  0.08253,
+  0.16201,
+  0.26185
+ ],
+ "true_move_km_mean": 0.23957769572734833
+}

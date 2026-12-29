@@ -1,0 +1,24 @@
+{
+ "run_dir": "/Users/utkarshpandey/Desktop/garlic_RL/repro_v2/runs/manhattan/garlic_alpha0.0_s2",
+ "epoch": 1,
+ "part": "val",
+ "rows": [
+  144,
+  216
+ ],
+ "steps": 3600,
+ "error_code": 0.1532989889383316,
+ "error_km": 0.29347550868988037,
+ "geoloss": 0.07974874973297119,
+ "stay_error_code": 0.04051254317164421,
+ "stay_error_km": 0.2353132665157318,
+ "repeat_error_code": 0.023934422060847282,
+ "repeat_error_km": 0.10720886290073395,
+ "repeat_defined_share": 1.0,
+ "per_car_error_code_p10_p50_p90": [
+  0.12001,
+  0.14942,
+  0.20265
+ ],
+ "true_move_km_mean": 0.2353132665157318
+}

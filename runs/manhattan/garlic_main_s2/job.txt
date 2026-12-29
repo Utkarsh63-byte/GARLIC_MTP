@@ -1,0 +1,4 @@
+code 673ff09, started 2026-12-28 19:04:01, args: --epochs 15 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 2
+training failed
+code 673ff09, started 2026-12-28 21:27:26, args: --epochs 15 --graph-model GCN --graph_dim 128 --reward-idle-only 1 --reward-alpha 0.67 --views 2,5,10 --seed 2
+best validation epoch 1; finished 2026-12-28 22:22:56

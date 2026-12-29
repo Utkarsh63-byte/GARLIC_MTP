@@ -1,0 +1,32 @@
+From 673ff0907c396adee001acc8a799c742d6c3dddb Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 18:53:27 +0530
+Subject: [PATCH 11/13] Fix 11 (addition): a window whose mean point is outside
+ a zone grid has no position
+
+Script 15 leaves the zone ID empty when the point is outside all zones of a view (e.g. a route
+that bends outside the study area). The original turned the empty value into zone 0; the
+rewritten script 16 now treats such a window like a window without GPS (state zeros, label
+invalid) instead of failing.
+---
+ preprocess/16.sample_trajectory.py | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/preprocess/16.sample_trajectory.py b/preprocess/16.sample_trajectory.py
+index 7901639..105aedd 100644
+--- a/preprocess/16.sample_trajectory.py
++++ b/preprocess/16.sample_trajectory.py
+@@ -82,7 +82,9 @@ def sample_generate(args, carIDs, df, outfile, fillnan=0):
+         tmp_df = df[df['vID'] == id].set_index('timestep')
+         rows = {}
+         for ts, r in tmp_df.iterrows():
+-            if pd.notna(r['hg2']) and pd.notna(r['lon']):
++            # a window whose mean point lies outside one of the zone grids (outside the study area) has
++            # no zone ID there; it is treated like a window without GPS (Fix 11)
++            if pd.notna(r['hg2']) and pd.notna(r['hg5']) and pd.notna(r['hg10']) and pd.notna(r['lon']):
+                 rows[int(ts)] = r
+         car_emb, label_emb, reward = [], [], []
+         for ts in range(n_win):
+-- 
+2.39.5 (Apple Git-154)
+

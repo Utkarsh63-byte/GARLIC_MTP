@@ -1,0 +1,1 @@
+--days 3 --habit-a 6 --habit-b 2 --decline-far 0.9 --fav-near-m 2500 --dest-decline 0.6 --fav-bonus 3 --match-radius-km 0.8 --dwell-fav-min 30

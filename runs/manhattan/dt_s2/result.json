@@ -1,0 +1,89 @@
+{
+ "method": "dt",
+ "seed": 2,
+ "steps": 20000,
+ "state_dim": 181,
+ "val_curve": [
+  {
+   "step": 2000,
+   "val_error_code": 0.040903471410274506,
+   "val_error_km": 0.27694305777549744,
+   "seconds": 371
+  },
+  {
+   "step": 4000,
+   "val_error_code": 0.041469644755125046,
+   "val_error_km": 0.2803914546966553,
+   "seconds": 830
+  },
+  {
+   "step": 6000,
+   "val_error_code": 0.04942772909998894,
+   "val_error_km": 0.27778759598731995,
+   "seconds": 1305
+  },
+  {
+   "step": 8000,
+   "val_error_code": 0.046397045254707336,
+   "val_error_km": 0.27262118458747864,
+   "seconds": 1746
+  },
+  {
+   "step": 10000,
+   "val_error_code": 0.04300231859087944,
+   "val_error_km": 0.26883891224861145,
+   "seconds": 2195
+  },
+  {
+   "step": 12000,
+   "val_error_code": 0.04177828133106232,
+   "val_error_km": 0.27352356910705566,
+   "seconds": 2630
+  },
+  {
+   "step": 14000,
+   "val_error_code": 0.04235820844769478,
+   "val_error_km": 0.2739766240119934,
+   "seconds": 3053
+  },
+  {
+   "step": 16000,
+   "val_error_code": 0.04203096032142639,
+   "val_error_km": 0.27760255336761475,
+   "seconds": 3483
+  },
+  {
+   "step": 18000,
+   "val_error_code": 0.04282438009977341,
+   "val_error_km": 0.27932462096214294,
+   "seconds": 3915
+  },
+  {
+   "step": 20000,
+   "val_error_code": 0.04315541684627533,
+   "val_error_km": 0.2778243124485016,
+   "seconds": 4305
+  }
+ ],
+ "best_val_step": 2000,
+ "best_val_error_code": 0.040903471410274506,
+ "test_at_best_val": {
+  "steps": 1150,
+  "error_code": 0.03762531280517578,
+  "error_km": 0.27904215455055237,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "test_at_last": {
+  "steps": 1150,
+  "error_code": 0.043990105390548706,
+  "error_km": 0.28403496742248535,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "seconds": 4306
+}

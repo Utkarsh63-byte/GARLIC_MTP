@@ -1,0 +1,41 @@
+{
+ "method": "td3bc",
+ "seed": 0,
+ "steps": 400,
+ "state_dim": 181,
+ "val_curve": [
+  {
+   "step": 200,
+   "val_error_code": 0.04300204664468765,
+   "val_error_km": 0.2430035024881363,
+   "seconds": 1
+  },
+  {
+   "step": 400,
+   "val_error_code": 0.044176135212183,
+   "val_error_km": 0.25305038690567017,
+   "seconds": 3
+  }
+ ],
+ "best_val_step": 200,
+ "best_val_error_code": 0.04300204664468765,
+ "test_at_best_val": {
+  "steps": 1150,
+  "error_code": 0.04121234267950058,
+  "error_km": 0.248212069272995,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "test_at_last": {
+  "steps": 1150,
+  "error_code": 0.042957745492458344,
+  "error_km": 0.25775280594825745,
+  "stay_error_code": 0.041982424240627536,
+  "stay_error_km": 0.23957770456798275,
+  "repeat_error_code": 0.02588582275342191,
+  "repeat_error_km": 0.1036168504825677
+ },
+ "seconds": 3
+}

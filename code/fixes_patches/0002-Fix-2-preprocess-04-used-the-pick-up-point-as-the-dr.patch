@@ -1,0 +1,29 @@
+From f9bdb6835110c497ece4dbbc52969e8162142ad2 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 17:56:16 +0530
+Subject: [PATCH 02/13] Fix 2: preprocess/04 used the pick-up point as the
+ drop-off point
+
+dropoff_point = Point(pickup_lon, pickup_lat), so every trip got distance 0 and the minimum
+fare (13.0), and the drop-off events that script 14 counts as supply were placed at the
+pick-up places. Now Point(dropoff_lon, dropoff_lat).
+---
+ preprocess/04.demand_data_selection.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/preprocess/04.demand_data_selection.py b/preprocess/04.demand_data_selection.py
+index bef2cb8..203f6ec 100644
+--- a/preprocess/04.demand_data_selection.py
++++ b/preprocess/04.demand_data_selection.py
+@@ -78,7 +78,7 @@ if __name__ == '__main__':
+                         dropoff_lon = row['LONGI']
+                         dropoff_lat = row['LATI']
+ 
+-                        dropoff_point = Point(pickup_lon, pickup_lat)
++                        dropoff_point = Point(dropoff_lon, dropoff_lat)  # Fix 2: was Point(pickup_lon, pickup_lat)
+                         projected_dropoff_point = transform(project, dropoff_point)
+ 
+                         dis = math.fabs(projected_dropoff_point.x - projected_pickup_point.x) + math.fabs(projected_dropoff_point.y - projected_pickup_point.y)
+-- 
+2.39.5 (Apple Git-154)
+

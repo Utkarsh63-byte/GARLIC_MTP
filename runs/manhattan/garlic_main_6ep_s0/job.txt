@@ -1,0 +1,1 @@
+derived from /Users/utkarshpandey/Desktop/garlic_RL/repro_v2/runs/manhattan/garlic_main_s0: first 6 epochs only; best validation epoch 1

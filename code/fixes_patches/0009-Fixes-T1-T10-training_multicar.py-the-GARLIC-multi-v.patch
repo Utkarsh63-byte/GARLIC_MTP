@@ -1,0 +1,845 @@
+From 5b476585f4ca9b9a8637662e467267ae1b2e3f53 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 18:16:09 +0530
+Subject: [PATCH 09/13] Fixes T1-T10: training_multicar.py (the GARLIC
+ multi-vehicle training)
+
+Same structure as released (per epoch: graph models, dynamic reward model, GPT policy).
+T1  lr_scheduler_ddt (warm-up) was created but never stepped, so the GPT learned at 1e-6.
+T2  graph and reward StepLR schedules were stepped every batch instead of every epoch.
+T3  each batch held 64 copies of one window (one start drawn per car per epoch);
+T4  that start was drawn only from the first day (T_MAX = 144). Now one random window per item
+    from all training rows.
+T5  the reward used the raw output score pred[carid] as the probability and fixed the weights in
+    the code (alpha = 0.05 on the fare, i.e. 0.95 on behaviour). Now the softmax probability
+    (paper Eq. 4-6) and --reward-alpha. The fare term stays fare / MAX_FEE (code), not the
+    paper's sigmoid(W_fare * future fares): the paper does not say how W_fare is trained.
+T6  targets marked invalid by preprocessing (no GPS, padding, last step) were trained on; now
+    masked out of the loss.
+T7  reward batches smaller than --batch-size were skipped: the last batch of every epoch, and
+    all batches when there are fewer than 64 records (Manhattan: 50 cars x 1 day).
+T8  the time-step embedding had 150 rows; a 4-hour day of 1-minute steps has 240.
+T9  additions: --split (6:3:1 in time order, arXiv App. A), --save-dir (models every epoch,
+    with optimizer state), --seed, --views (graph-view ablation), --reward-idle-only (App. B:
+    behaviour model trained only on idle steps), --resume-epoch.
+T10 speed-up with the same values: graph embeddings once per epoch for all steps instead of
+    one encode() call per step of every window.
+Helpers in the new utils/repro_train.py. Defaults keep the original behaviour where an option
+was added (alpha 0.95, all views, no split).
+---
+ config.py            |   7 +
+ training_multicar.py | 578 +++++++++++++------------------------------
+ utils/repro_train.py | 122 +++++++++
+ 3 files changed, 303 insertions(+), 404 deletions(-)
+ create mode 100644 utils/repro_train.py
+
+diff --git a/config.py b/config.py
+index 16d4187..967b626 100644
+--- a/config.py
++++ b/config.py
+@@ -127,6 +127,13 @@ config_args = {
+         'label-target':('next', "preprocess/16: action of step t = move from t to t+1 ('next', the paper's a_t; Fix 12) or from t-1 to t ('current', the original, which leaks)"),
+         'combine-start':('20170918', 'preprocess/20: first day (YYYYMMDD; original 18 Sep 2017)'),
+         'combine-days':(13, 'preprocess/20: number of days (original 13)'),
++        'split':('', 'training: train,val,test fractions in time order, e.g. 0.6,0.3,0.1 (empty = all rows are training rows, original)'),
++        'save-dir':('', 'training: save models every epoch here (empty = not saved, original)'),
++        'seed':(-1, 'training: random seed (-1 = not set, original)'),
++        'reward-alpha':(0.95, "training: weight of the behaviour term in the reward (paper alpha); 0.95 = the released code's fixed weights"),
++        'views':('2,5,10', 'training: graph views used (subset of 2,5,10; default all three = original)'),
++        'reward-idle-only':(0, 'training: 1 = train the behaviour model on idle steps only (arXiv App. B); 0 = all steps (original)'),
++        'resume-epoch':(0, 'training: continue a run saved with --save-dir after this epoch'),
+         'metric-crs':('EPSG:3857', 'projection for zone sizes and distances; EPSG:3857 (original) is not in ground metres away from the equator, a local UTM zone is'),
+     }
+ }
+diff --git a/training_multicar.py b/training_multicar.py
+index b3851db..9112822 100644
+--- a/training_multicar.py
++++ b/training_multicar.py
+@@ -6,36 +6,50 @@
+ # @project: vehicle_dispatch
+ # @File : pre_training_test.py
+ # @Software: PyCharm
+-
+-
++#
++# Reproduction: this file keeps the released structure (graph part, dynamic reward part, GPT part in
++# every epoch) and fixes the problems listed below. Every change is marked "Fix T<n>".
++#   T1  the GPT warm-up schedule was created but never stepped (learning rate stayed at 1e-6)
++#   T2  graph and reward learning-rate schedules were stepped every batch instead of every epoch
++#   T3  every batch held 64 copies of one window; T4 windows started only in the first day
++#   T5  the reward used the raw output score as the probability, with the weights fixed in the
++#       code (0.05 fare / 0.95 behaviour); now the softmax probability and --reward-alpha
++#   T6  invalid targets (windows without GPS, padding, last step) were trained on
++#   T7  reward batches smaller than --batch-size were skipped (the last batch of every epoch; all of
++#       them when there are fewer records than 64, e.g. Manhattan's 50)
++#   T8  the time-step embedding table had 150 rows, fewer than the 240 steps of a 4-hour, 1-minute day
++#   T9  (additions) --split (6:3:1 in time order, arXiv App. A), --save-dir, --seed, --views (ablation),
++#       --reward-idle-only (App. B: behaviour model trained on idle steps only), --resume-epoch
++#   T10 (speed-up, same values) graph embeddings once per epoch instead of once per step of every window
++import json
+ import logging
+-import random
++import os
+ import time
+ 
++import numpy as np
++import pickle as pkl
+ import torch
+ from tensorboardX import SummaryWriter
+ from torch import nn
+-import torch.nn.functional as F
+-from torch.utils.data import DataLoader
+-import numpy as np
+-import pickle as pkl
++from torch.utils.data import DataLoader, Subset, TensorDataset
+ from config import parser
+ from model.DSEmb.graphbase import NCModel
+ from model.RL.DDT_v2 import DDT
+-from model.RL.layers import Reward, Actor, Critic
++from model.RL.layers import Reward
+ from utils.clear_model_logs import clear
+-from utils.data_utils import DS_data, TrajData, TrajAllData
+-from utils.eval_utils import acc_f1, action_accuracy
+-from utils.train_utils import format_metrics, select_action
++from utils.data_utils import DS_data
++from utils.eval_utils import acc_f1
++from utils.repro_train import (VIEWS, set_seed, parse_views, load_cars, split_rows, graph_embeddings,
++                               reward_probability, returns_to_go, sample_windows, save_checkpoint)
+ 
+ if __name__ == "__main__":
+     tmp_path = './'
+ 
+-    clear(tmp_path)
+-
+     logging.getLogger().setLevel(logging.ERROR)
+ 
+     args = parser.parse_args()
++    if not args.resume_epoch:
++        clear(tmp_path)
+ 
+     args.log_dir = tmp_path + args.log_dir
+     args.trajectory_pos = tmp_path + args.trajectory_pos
+@@ -47,114 +61,67 @@ if __name__ == "__main__":
+     args.device = torch.device("cpu")
+     if args.cuda >= 0:
+         args.device = torch.device("cuda:" + str(args.cuda))
++    set_seed(args.seed)                                   # Fix T9
++    views = parse_views(args.views)                       # Fix T9 (default 2,5,10 = original)
++    use = [v in views for v in VIEWS]
+ 
+     ID = 0
+     # tensorboardX logbook
+-    Writer = SummaryWriter(args.log_dir + '/tensorboard/' +  str(ID) + '/')
++    Writer = SummaryWriter(args.log_dir + '/tensorboard/' + str(ID) + '/')
+ 
+     # read data
+     ## graph data ##
+     DSDATA = DS_data(args)
+-    DS_dataloader = DataLoader(DSDATA, batch_size=4, shuffle=True, num_workers=1)
+-    ### get node number, node feature dimension
+-    for i, batch in enumerate(DS_dataloader):
+-        a, b, c, a_label, b_label, c_label = batch
+-        args.n_nodes = a.shape[1]
+-        args.feat_dim = a.shape[2]
+-        break
+-    adj_G2, adj_G5, adj_G10 = DSDATA.get_adj()
+-    fea_G2, fea_G5, fea_G10 = DSDATA.get_all_fea()
+-    ## trajectory data
+-    contrast_mode_str = 'all'
+-    trajdata = TrajAllData(args)
+-    Traj_dataloader = DataLoader(trajdata, batch_size=args.batch_size, shuffle=True, num_workers=1)
+-    ### get feature dimension, contrast output dimension
+-    args.in_dim = -1
+-    if contrast_mode_str == 'all':
+-        args.out_dim = 50
+-        args.avg = 'micro'
++    args.n_nodes = DSDATA.fea_G2.shape[1]
++    args.feat_dim = DSDATA.fea_G2.shape[2]
++    adjs = DSDATA.get_adj()
++    feas = DSDATA.get_all_fea()
++    ## trajectories of the 50 cars (one_traj/<car>.pkl, days in date order)
++    cars = load_cars(tmp_path + 'data/hangzhou/one_traj/%d.pkl', args.max_car_num)
++    steps = cars[0]['steps_per_record']
++    n_rows = cars[0]['data'].shape[0]
++    assert all(c['data'].shape[0] == n_rows for c in cars) and DSDATA.fea_G2.shape[0] == n_rows, \
++        'cars and graph features must cover the same time steps'
++    # Fix T9: split in time order (default: all rows are training rows = original)
++    if args.split:
++        fr = [float(x) for x in args.split.split(',')]
++        n_tr, n_va, n_te = split_rows(n_rows, steps, fr)
+     else:
+-        args.out_dim = 2
+-        args.avg = 'binary'
+-    for i, batch in enumerate(Traj_dataloader):
+-        vid, state, action, reward = batch
+-        args.in_dim = state.shape[2] + action.shape[2]
+-        break
+-    ## positive Trajectory data
+-    f = open(args.trajectory_pos, 'rb')
+-    pos_list = pkl.load(f)
+-    f.close()
+-    MAX_FEE = 1.0
+-    for i in range(len(pos_list)):
+-        if i == 0:
+-            data = pos_list[i]['data']
+-            label = pos_list[i]['label']
+-            static_reward = pos_list[i]['reward']
+-            MAX_FEE = max(static_reward)
+-        else:
+-            data = np.r_[data, pos_list[i]['data']]
+-            label = np.r_[label, pos_list[i]['label']]
+-            static_reward = np.r_[static_reward, pos_list[i]['reward']]
+-            if MAX_FEE < max(static_reward):
+-                MAX_FEE = max(static_reward)
+-    # print('MAX_FEE:', MAX_FEE)
+-    # print('data shape:', data.shape)
+-    # print('label shape:', label.shape)
+-    # print('static_reward shape:', static_reward.shape)
+-    data = torch.tensor(data)
+-    label = torch.tensor(label)
+-    static_reward = torch.tensor(static_reward)
+-    args.num_state = int(data.shape[-1] + args.graph_dim * (adj_G2.shape[0] + adj_G5.shape[0] + adj_G10.shape[0]))
+-    args.num_ation = int(label.shape[-1] - 1)
++        n_tr, n_va, n_te = n_rows, 0, 0
++    print('rows: train %d, validation %d, test %d (steps per day %d)' % (n_tr, n_va, n_te, steps))
++    DS_dataloader = DataLoader(Subset(DSDATA, range(n_tr)), batch_size=4, shuffle=True, num_workers=0)
++
++    ## dynamic reward data: one record per car and day of the training period (a single 4-hour day:
++    ## the training steps of that day). Fix T9: --reward-idle-only keeps only the car's idle (empty,
++    ## no fare) steps with a position, front-padded with zeros (the GRU's last output is used).
++    rec_x, rec_y = [], []
++    for c, car in enumerate(cars):
++        for r0 in range(0, n_tr, steps):
++            r1 = min(r0 + steps, n_tr)
++            x = np.concatenate([car['data'][r0:r1], car['label'][r0:r1]], 1)
++            if args.reward_idle_only:
++                keep = (car['reward'][r0:r1] == 0) & (car['data'][r0:r1].sum(1) > 0)
++                x = np.concatenate([np.zeros((r1 - r0 - int(keep.sum()), x.shape[1]), np.float32), x[keep]])
++            rec_x.append(x)
++            rec_y.append(c)
++    Traj_dataloader = DataLoader(TensorDataset(torch.tensor(np.stack(rec_x)), torch.tensor(rec_y)),
++                                 batch_size=args.batch_size, shuffle=True)
++    args.in_dim = rec_x[0].shape[1]
++    args.out_dim = args.max_car_num
++    args.avg = 'micro'
++
++    args.num_state = int(cars[0]['data'].shape[1] + args.graph_dim * sum(a.shape[0] for a, u in zip(adjs, use) if u))
++    args.num_ation = 2
+     print('num state:', args.num_state)
+     print('num ation:', args.num_ation)
+ 
+-    traj_data_list = []
+-    label_list = []
+-    static_reward_list = []
+-    MAX_FEE_list = []
+-    # multicar trajectory data
+-    for carid in range(args.max_car_num):
+-        ## positive Trajectory data
+-        f = open(tmp_path+'data/hangzhou/one_traj/' + str(carid) + '.pkl', 'rb')
+-        data_list = pkl.load(f)
+-        f.close()
+-        MAX_FEE = 1.0
+-        for i in range(len(data_list)):
+-            if i == 0:
+-                tmp_data = data_list[i]['data']
+-                tmp_label = data_list[i]['label']
+-                tmp_static_reward = data_list[i]['reward']
+-                tmp_MAX_FEE = max(tmp_static_reward)
+-            else:
+-                tmp_data = np.r_[tmp_data, data_list[i]['data']]
+-                tmp_label = np.r_[tmp_label, data_list[i]['label']]
+-                tmp_static_reward = np.r_[tmp_static_reward, data_list[i]['reward']]
+-                if tmp_MAX_FEE < max(tmp_static_reward):
+-                    tmp_MAX_FEE = max(tmp_static_reward)
+-        tmp_data = torch.tensor(tmp_data)
+-        tmp_label = torch.tensor(tmp_label)
+-        tmp_static_reward = torch.tensor(tmp_static_reward)
+-
+-        if not args.cuda == -1:
+-            tmp_data = tmp_data.to(args.device)
+-            tmp_label = tmp_label.to(args.device)
+-            tmp_static_reward = tmp_static_reward.to(args.device)
+-        traj_data_list.append(tmp_data)
+-        label_list.append(tmp_label)
+-        static_reward_list.append(tmp_static_reward)
+-        MAX_FEE_list.append(tmp_MAX_FEE)
+-
+-
+     # define graph embedding model
+-    model_G2 = NCModel(args)
+-    model_G5 = NCModel(args)
+-    model_G10 = NCModel(args)
++    model_G = [NCModel(args) for _ in VIEWS]
+     model_r = Reward(args.in_dim, args.dim, args.out_dim, batch_size=args.batch_size)
+     model_ddt = DDT(state_dim=args.num_state,
+                     act_dim=args.num_ation,
+                     max_length=args.max_len,
+-                    max_ep_len=150, # maximum length of a trajectory
++                    max_ep_len=max(150, steps),  # Fix T8: was 150 (time-of-day index up to steps-1)
+                     hidden_size=args.dim,
+                     n_layer=args.num_layers,
+                     n_head=args.n_heads,
+@@ -165,330 +132,133 @@ if __name__ == "__main__":
+                     attn_pdrop=args.dropout,
+                     )
+ 
+-
+-    # model & data to device
+-    if not args.cuda == -1:
+-        model_G2 = model_G2.to(args.device)
+-        model_G5 = model_G5.to(args.device)
+-        model_G10 = model_G10.to(args.device)
+-        model_r = model_r.to(args.device)
+-        model_ddt = model_ddt.to(args.device)
+-
+-        adj_G2 = adj_G2.to(args.device)
+-        adj_G5 = adj_G5.to(args.device)
+-        adj_G10 = adj_G10.to(args.device)
+-        fea_G2 = fea_G2.to(args.device)
+-        fea_G5 = fea_G5.to(args.device)
+-        fea_G10 = fea_G10.to(args.device)
+-
+     # define learning rate reduce frequency
+     if not args.lr_reduce_freq:
+         args.lr_reduce_freq = args.epochs
+ 
+     # define optimizer
+-    opt_G2 = torch.optim.Adam(params=model_G2.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+-    opt_G5 = torch.optim.Adam(params=model_G5.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+-    opt_G10 = torch.optim.Adam(params=model_G10.parameters(), lr=args.lr, weight_decay=args.weight_decay)
++    opt_G = [torch.optim.Adam(params=m.parameters(), lr=args.lr, weight_decay=args.weight_decay) for m in model_G]
+     opt_r = torch.optim.Adam(params=model_r.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+     opt_ddt = torch.optim.Adam(params=model_ddt.parameters(), lr=args.lr, weight_decay=args.weight_decay)
++    sch_G = [torch.optim.lr_scheduler.StepLR(o, step_size=int(args.lr_reduce_freq), gamma=float(args.gamma)) for o in opt_G]
++    sch_r = torch.optim.lr_scheduler.StepLR(opt_r, step_size=int(args.lr_reduce_freq), gamma=float(args.gamma))
++    sch_ddt = torch.optim.lr_scheduler.LambdaLR(opt_ddt, lambda steps_: min((steps_ + 1) / args.warm_steps, 1))
+ 
+-    lr_scheduler_G2 = torch.optim.lr_scheduler.StepLR(opt_G2,step_size=int(args.lr_reduce_freq),gamma=float(args.gamma))
+-    lr_scheduler_G5 = torch.optim.lr_scheduler.StepLR(opt_G5,step_size=int(args.lr_reduce_freq),gamma=float(args.gamma))
+-    lr_scheduler_G10 = torch.optim.lr_scheduler.StepLR(opt_G10,step_size=int(args.lr_reduce_freq),gamma=float(args.gamma))
+-    lr_scheduler_r = torch.optim.lr_scheduler.StepLR(opt_r,step_size=int(args.lr_reduce_freq),gamma=float(args.gamma))
+-    lr_scheduler_ddt = torch.optim.lr_scheduler.LambdaLR(opt_ddt, lambda steps: min((steps + 1) / args.warm_steps, 1))
+-
+-    # define loss function
++    # define loss function (GeoLoss, as released)
+     CEloss = nn.CrossEntropyLoss()
+-    BCEloss = nn.BCELoss()
+-    MSEloss = nn.MSELoss()
+-    # action_loss = lambda s_hat, a_hat, r_hat, s, a, r: torch.mean((a_hat - a) ** 2) # MSEloss(a_hat[:,1], a[:,1]) + BCEloss(a_hat[:,0], torch.round(a[:,0]))
+-    # action_loss = lambda s_hat, a_hat, r_hat, s, a, r: torch.mean(torch.minimum(torch.minimum( (a_hat - a) ** 2, ((a_hat+1) - a) ** 2 ), (a_hat - (a+1)) ** 2))
+     action_loss = lambda s_hat, a_hat, r_hat, s, a, r: torch.mean(
+-        torch.minimum(torch.minimum((a_hat[:,1] - a[:,1]) ** 2, ((a_hat[:,1] + 1) - a[:,1]) ** 2), (a_hat[:,1] - (a[:,1] + 1)) ** 2) + (a_hat[:,0] - a[:,0]) ** 2)
+-
+-    global_training_step = 0
+-    tmp_losses = []
+-    tmp_accs = []
+-    for ep in range(args.epochs):
+-        print('Epoch:', str(ep+1).zfill(4))
+-
+-        # graph embedding part
++        torch.minimum(torch.minimum((a_hat[:, 1] - a[:, 1]) ** 2, ((a_hat[:, 1] + 1) - a[:, 1]) ** 2), (a_hat[:, 1] - (a[:, 1] + 1)) ** 2) + (a_hat[:, 0] - a[:, 0]) ** 2)
++
++    names = ['G2', 'G5', 'G10']
++    info = dict(vars(args), views=list(views), n_train=n_tr, n_val=n_va, n_test=n_te, steps_per_day=steps,
++                n_rows=n_rows, n_cars=len(cars))
++    first_ep, global_training_step = 0, 0
++    if args.resume_epoch:                                  # Fix T9: continue a saved run exactly
++        ck = torch.load(os.path.join(args.save_dir, 'checkpoint.pt'), map_location='cpu')
++        assert ck['epoch'] == args.resume_epoch, 'checkpoint.pt is from another epoch'
++        for k, m in zip(names, model_G):
++            m.load_state_dict(ck[k])
++        model_r.load_state_dict(ck['reward'])
++        model_ddt.load_state_dict(ck['ddt'])
++        for o, s, k in zip(opt_G, sch_G, names):
++            o.load_state_dict(ck['_opt'][k])
++            s.load_state_dict(ck['_sch'][k])
++        opt_r.load_state_dict(ck['_opt']['reward'])
++        sch_r.load_state_dict(ck['_sch']['reward'])
++        opt_ddt.load_state_dict(ck['_opt']['ddt'])
++        sch_ddt.load_state_dict(ck['_sch']['ddt'])
++        first_ep, global_training_step = args.resume_epoch, ck['_step']
++        if ck.get('_rng') is not None:
++            torch.set_rng_state(ck['_rng'])
++    if args.save_dir:
++        os.makedirs(args.save_dir, exist_ok=True)
++    epoch_log = open(os.path.join(args.save_dir, 'train_log.csv'), 'a') if args.save_dir else None
++    for ep in range(first_ep, args.epochs):
++        print('Epoch:', str(ep + 1).zfill(4))
++        t_ep = time.time()
++
++        # graph embedding part (only the views in use are trained)
+         print('Graph embedding...')
++        g_loss = []
+         for i, batch in enumerate(DS_dataloader):
+-            t = time.time()
+-            a, b, c, a_label, b_label, c_label = batch
+-            if not args.cuda == -1:
+-                a = a.to(args.device)
+-                b = b.to(args.device)
+-                c = c.to(args.device)
+-                a_label = a_label.to(args.device)
+-                b_label = b_label.to(args.device)
+-                c_label = c_label.to(args.device)
+-
+-            model_G2.train()
+-            opt_G2.zero_grad()
+-            embeddings_G2 = model_G2.encode(a, adj_G2)
+-            # print('test train emb shape:', embeddings.shape)
+-            train_metrics_g2 = model_G2.compute_metrics(embeddings_G2, adj_G2, a_label)
+-            train_metrics_g2['loss'].backward()
+-            if args.grad_clip is not None:
+-                max_norm = float(args.grad_clip)
+-                all_params = list(model_G2.parameters())
+-                for param in all_params:
+-                    torch.nn.utils.clip_grad_norm_(param, max_norm)
+-            opt_G2.step()
+-            lr_scheduler_G2.step()
+-
+-            model_G5.train()
+-            opt_G5.zero_grad()
+-            embeddings_G5 = model_G5.encode(b, adj_G5)
+-            # print('test train emb shape:', embeddings.shape)
+-            train_metrics_g5 = model_G5.compute_metrics(embeddings_G5, adj_G5, b_label)
+-            train_metrics_g5['loss'].backward()
+-            if args.grad_clip is not None:
+-                max_norm = float(args.grad_clip)
+-                all_params = list(model_G5.parameters())
+-                for param in all_params:
+-                    torch.nn.utils.clip_grad_norm_(param, max_norm)
+-            opt_G5.step()
+-            lr_scheduler_G5.step()
+-
+-            model_G10.train()
+-            opt_G10.zero_grad()
+-            embeddings_G10 = model_G10.encode(c, adj_G10)
+-            # print('test train emb shape:', embeddings.shape)
+-            train_metrics_g10 = model_G10.compute_metrics(embeddings_G10, adj_G10, c_label)
+-            train_metrics_g10['loss'].backward()
+-            if args.grad_clip is not None:
+-                max_norm = float(args.grad_clip)
+-                all_params = list(model_G10.parameters())
+-                for param in all_params:
+-                    torch.nn.utils.clip_grad_norm_(param, max_norm)
+-            opt_G10.step()
+-            lr_scheduler_G10.step()
+-
+-            if (i + 1) % args.log_freq == 0:
+-                logging.info(" ".join(['Epoch: {:04d}'.format(i + 1),
+-                                       'lr_G2: {}'.format(lr_scheduler_G2.get_last_lr()[0]),
+-                                       'lr_G5: {}'.format(lr_scheduler_G5.get_last_lr()[0]),
+-                                       'lr_G10: {}'.format(lr_scheduler_G10.get_last_lr()[0]),
+-                                       format_metrics(train_metrics_g2, 'train'),
+-                                       format_metrics(train_metrics_g5, 'train'),
+-                                       format_metrics(train_metrics_g10, 'train'),
+-                                       'time: {:.4f}s'.format(time.time() - t)
+-                                       ]))
+-        model_G10.eval()
+-        model_G5.eval()
+-        model_G2.eval()
++            for k in range(3):
++                if not use[k]:
++                    continue
++                model_G[k].train()
++                opt_G[k].zero_grad()
++                emb_k = model_G[k].encode(batch[k], adjs[k])
++                met = model_G[k].compute_metrics(emb_k, adjs[k], batch[3 + k])
++                met['loss'].backward()
++                if args.grad_clip is not None:
++                    for param in model_G[k].parameters():
++                        torch.nn.utils.clip_grad_norm_(param, float(args.grad_clip))
++                opt_G[k].step()
++                g_loss.append(float(met['loss']))
++        for k in range(3):
++            model_G[k].eval()
++            sch_G[k].step()                                # Fix T2: once per epoch
++        # Fix T10: embeddings of every training step at once (the graph models are fixed from here on)
++        emb_all = graph_embeddings([m for m, u in zip(model_G, use) if u], [f[:n_tr] for f, u in zip(feas, use) if u],
++                                   [a for a, u in zip(adjs, use) if u], n_tr)
+         print('Graph embedding finished!')
+-        # got embeddings_G2, embeddings_G5 and embeddings_G10
+-        # print('embedding G2 shape:', embeddings_G2.shape)
+-        # print('embedding G5 shape:', embeddings_G5.shape)
+-        # print('embedding G10 shape:', embeddings_G10.shape)
+ 
+         # dynamic reward part
+         print('Dynamic reward function updating...')
+-        loss = 0
+-        acc = 0
+-        f1 = 0
+-        cnt = 0
+-        for i, batch in enumerate(Traj_dataloader):
+-            t = time.time()
+-            vid, state, action, reward = batch
+-            # print('vid:', vid)
+-            if state.shape[0] < args.batch_size:
+-                continue
+-            hidden = model_r.init_hidden()
+-            if not args.cuda == -1:
+-                vid = vid.to(args.device)
+-                state = state.to(args.device)
+-                action = action.to(args.device)
+-                hidden = hidden.to(args.device)
+-            x = torch.cat([state, action], dim=2).float()
+-            vid = vid.long()
+-
+-            model_r.train()
++        model_r.train()
++        r_loss, r_acc = [], []
++        for x, vid in Traj_dataloader:
++            hidden = model_r.init_hidden(x.shape[0])          # Fix T7
+             opt_r.zero_grad()
+-            pred, _ = model_r.forward(x, hidden)
+-            tmp_loss = CEloss(pred, vid)
+-            tmp_acc, tmp_f1 = acc_f1(pred, vid, average=args.avg)
+-            loss += tmp_loss
+-            acc += tmp_acc
+-            f1 += tmp_f1
+-            cnt += 1
++            pred, _ = model_r.forward(x.float(), hidden)
++            loss = CEloss(pred, vid.long())
+             loss.backward()
+             if args.grad_clip is not None:
+-                max_norm = float(args.grad_clip)
+-                all_params = list(model_r.parameters())
+-                for param in all_params:
+-                    torch.nn.utils.clip_grad_norm_(param, max_norm)
++                for param in model_r.parameters():
++                    torch.nn.utils.clip_grad_norm_(param, float(args.grad_clip))
+             opt_r.step()
+-            lr_scheduler_r.step()
+-
+-            if (i + 1) % args.log_freq == 0:
+-                Writer.add_scalar('Dynamic Reward Accuracy', f1/cnt, global_step=global_training_step)
+-                Writer.add_scalar('Dynamic Reward loss', loss / cnt, global_step=global_training_step)
+-                logging.info(" ".join(['Epoch: {:04d}'.format(i + 1),
+-                                       'lr: {}'.format(lr_scheduler_r.get_last_lr()[0]),
+-                                       'loss: {}'.format(loss / cnt),
+-                                       'acc: {}'.format(acc / cnt),
+-                                       'f1: {}'.format(f1 / cnt),
+-                                       'time: {:.4f}s'.format(time.time() - t)
+-                                       ]))
+-                acc = 0
+-                f1 = 0
+-                loss = 0
+-                cnt = 0
++            acc, f1 = acc_f1(pred, vid.long(), average=args.avg)
++            r_loss.append(float(loss))
++            r_acc.append(acc)
++            Writer.add_scalar('Dynamic Reward loss', float(loss), global_step=global_training_step)
++        sch_r.step()                                       # Fix T2: once per epoch
++        model_r.eval()
+         print('Dynamic reward function updated!')
+ 
+-        for carid in range(args.max_car_num):
+-            data = traj_data_list[carid]
+-            # print(data.shape)
+-            label = label_list[carid]
+-            static_reward = static_reward_list[carid]
+-            MAX_FEE = MAX_FEE_list[carid]
+-
+-            # get dynamcic reward
+-            model_r.eval()
+-            print('Batch data calculating...')
+-            R = 0
+-            Gt = []
+-            for ind in range(len(static_reward)-1, -1, -1):
+-                state = data[ind].unsqueeze(0).unsqueeze(0)
+-                # print('test state shape:', state.shape)
+-                true_action = label[ind].unsqueeze(0).unsqueeze(0)
+-                # print('test action shape:', true_action.shape)
+-                x = torch.cat([state, true_action], dim=2).float()
+-                hidden = model_r.init_hidden(1).to(args.device)
+-                pred, _ = model_r.forward(x, hidden)
+-                pred = pred.squeeze()
+-                # print('test pred shape:', pred.shape)
+-                alpha = 0.05
+-                R = alpha * (static_reward[ind] / MAX_FEE) + (1 - alpha) * pred[carid] + args.reward_gamma * R
+-                Gt.insert(0, torch.nan_to_num(R))
+-            Gt = torch.tensor(Gt, dtype=torch.float).to(args.device)
+-            # print('R shape:', Gt.shape)
+-
+-            T_MAX = 144 # Gt.shape[0]
+-            t_start = random.randint(0, T_MAX - 1)
+-            print('t_start:', t_start)
+-            state_dim = -1
+-            action_vec_dim = -1
+-            TMOD = T_MAX
++        # GPT-augmented policy part
++        d_loss = []
++        for carid in range(len(cars)):
++            data = torch.tensor(cars[carid]['data'][:n_tr])
++            label = torch.tensor(cars[carid]['label'][:n_tr])
++            fare = torch.tensor(cars[carid]['reward'][:n_tr])
++            max_fee = max(1.0, float(fare.max()))
++            p = reward_probability(model_r, data, label, carid)                              # Fix T5
++            Gt = returns_to_go(p, fare, args.reward_alpha, args.reward_gamma, max_fee)        # Fix T5
+             for tt in range(args.update_freq):
+-                for bs in range(args.batch_size):
+-                    timestep = []
+-                    attention_mask = []
+-                    for ind in range(args.max_len):
+-                        t = t_start + ind
+-                        if t % TMOD < T_MAX:
+-                            tt = time.time()
+-                            graph_fea_G2 = fea_G2[t].unsqueeze(0)
+-                            graph_fea_G5 = fea_G5[t].unsqueeze(0)
+-                            graph_fea_G10 = fea_G10[t].unsqueeze(0)
+-
+-                            G2_emb = model_G2.encode(graph_fea_G2, adj_G2).detach()
+-                            G5_emb = model_G5.encode(graph_fea_G5, adj_G5).detach()
+-                            G10_emb = model_G10.encode(graph_fea_G10, adj_G10).detach()
+-                            G2_emb = G2_emb.view(1, -1)
+-                            G5_emb = G5_emb.view(1, -1)
+-                            G10_emb = G10_emb.view(1, -1)
+-
+-                            tmp_state = data[t].unsqueeze(0).to(torch.float32)
+-
+-                            if ind == 0:
+-                                true_action_vec = label[t][:2].unsqueeze(0)
+-                                true_action = label[t][2].unsqueeze(0)
+-                                state = torch.concatenate([tmp_state, G2_emb, G5_emb, G10_emb], dim=1)
+-                                # state = torch.concatenate([tmp_state, G2_emb], dim=1)
+-                                R = Gt[t].view(-1, 1)
+-
+-                                # print('state shape:', state.shape)
+-                                state_dim = state.shape[1]
+-                                # print('R shape:', R.shape)
+-                                # print('action shape:', true_action_vec.shape)
+-                                action_vec_dim = true_action_vec.shape[1]
+-                                # print('action shape:', true_action.shape)
+-                                timestep.append(t % TMOD)
+-                                attention_mask.append(1.0)
+-                            else:
+-                                true_action_vec = torch.concatenate([true_action_vec, label[t][:2].unsqueeze(0)], dim=0)
+-                                true_action = torch.concatenate([true_action, label[t][2].unsqueeze(0)], dim=0)
+-                                tmp_state2 = torch.concatenate([tmp_state, G2_emb, G5_emb, G10_emb], dim=1)
+-                                # tmp_state2 = torch.concatenate([tmp_state, G2_emb], dim=1)
+-                                state = torch.concatenate([state, tmp_state2], dim=0)
+-                                R = torch.concatenate([R, Gt[t].view(-1, 1)], dim=0)
+-                                timestep.append(t % TMOD)
+-                                attention_mask.append(1.0)
+-
+-                                # print('state shape (add):', state.shape)
+-                                # print('R shape (add):', R.shape)
+-                                # print('action shape (add):', true_action.shape)
+-                        else:
+-                            tmp_len = int(args.max_len - ind)
+-                            true_action_vec = torch.concatenate([true_action_vec, torch.zeros(tmp_len,action_vec_dim).to(args.device)], dim=0)
+-                            true_action = torch.concatenate([true_action, torch.zeros(tmp_len).to(args.device)], dim=0)
+-                            state = torch.concatenate([state, torch.zeros(tmp_len, state_dim).to(args.device)], dim=0)
+-                            R = torch.concatenate([R, torch.zeros(tmp_len,1).to(args.device)], dim=0)
+-                            for _ in range(tmp_len):
+-                                timestep.append(0)
+-                                attention_mask.append(0.0)
+-
+-                            # print('state shape (else):', state.shape)
+-                            # print('R shape (else):', R.shape)
+-                            # print('action shape (else):', true_action_vec.shape)
+-                            break
+-                    if bs == 0:
+-                        bs_state = state.unsqueeze(0)
+-                        bs_R = R.unsqueeze(0)
+-                        bs_true_action_vec = true_action_vec.unsqueeze(0)
+-                        bs_true_action = true_action.unsqueeze(0)
+-                        bs_timestep = torch.tensor(timestep).unsqueeze(0).to(args.device)
+-                        bs_attention_mask = torch.tensor(attention_mask).unsqueeze(0).to(args.device)
+-                    else:
+-                        bs_state = torch.concatenate([bs_state, state.unsqueeze(0)], dim=0)
+-                        bs_R = torch.concatenate([bs_R, R.unsqueeze(0)], dim=0)
+-                        bs_true_action_vec = torch.concatenate([bs_true_action_vec, true_action_vec.unsqueeze(0)], dim=0).float()
+-                        bs_true_action = torch.concatenate([bs_true_action, true_action.unsqueeze(0)], dim=0)
+-                        bs_timestep = torch.concatenate([bs_timestep, torch.tensor(timestep).unsqueeze(0).to(args.device)], dim=0)
+-                        bs_attention_mask = torch.concatenate([bs_attention_mask, torch.tensor(attention_mask).unsqueeze(0).to(args.device)], dim=0)
+-
+-                t = time.time()
+-
+-                action_target = torch.clone(bs_true_action_vec)
+-                action_compare = torch.clone(bs_true_action)
+-
+-                state_preds, action_preds, reward_preds = model_ddt.forward(
+-                    bs_state, bs_true_action_vec, bs_R, bs_timestep, attention_mask=bs_attention_mask
+-                )
+-
+-                # print('pre_traininig_test action compare:', action_preds[0, 0], action_target[0, 0])
+-
+-                action_preds = action_preds.reshape(-1, args.num_ation)[bs_attention_mask.reshape(-1) > 0]
+-                action_target = action_target.reshape(-1, args.num_ation)[bs_attention_mask.reshape(-1) > 0]
+-                action_compare = action_compare.reshape(-1)[bs_attention_mask.reshape(-1) > 0]
+-
+-                loss = action_loss(
+-                    None, action_preds, None,
+-                    None, action_target, None,
+-                )
+-
++                S, A, C, R, T, M, V = sample_windows(data, label, Gt, emb_all, 0, n_tr, args.batch_size,
++                                                     args.max_len, steps)                     # Fix T3, T4
++                state_preds, action_preds, reward_preds = model_ddt.forward(S, A, R, T, attention_mask=M)
++                keep = V.reshape(-1)                                                          # Fix T6
++                loss = action_loss(None, action_preds.reshape(-1, args.num_ation)[keep], None,
++                                   None, A.reshape(-1, args.num_ation)[keep], None)
+                 opt_ddt.zero_grad()
+                 loss.backward()
+                 torch.nn.utils.clip_grad_norm_(model_ddt.parameters(), .25)
+                 opt_ddt.step()
+-
+-                with torch.no_grad():
+-                    loss_value = loss.detach().cpu().item()
+-                    tmp_losses.append(loss_value)
+-                    Writer.add_scalar('DDT loss:', loss_value, global_step=global_training_step)
+-                    if (i + 1) % args.log_freq == 0:
+-                        logging.info(" ".join(['Epoch: {:04d}'.format(global_training_step + 1),
+-                                               'DDT Loss: {}'.format(loss_value),
+-                                               'time: {:.4f}s'.format(time.time() - t)
+-                                               ]))
+-
++                sch_ddt.step()                                                                # Fix T1
++                d_loss.append(float(loss))
++                Writer.add_scalar('DDT loss:', float(loss), global_step=global_training_step)
+                 global_training_step += 1
+-            print('DDT loss mean:', np.mean(tmp_losses))
+-            print('DDT loss std:', np.std(tmp_losses))
++        print('epoch %d: graph loss %.4f, reward loss %.4f (acc %.3f), DDT loss %.5f, lr %.2e, %.0f s'
++              % (ep + 1, np.mean(g_loss) if g_loss else float('nan'), np.mean(r_loss), np.mean(r_acc), np.mean(d_loss),
++                 sch_ddt.get_last_lr()[0], time.time() - t_ep), flush=True)
++        if epoch_log:
++            epoch_log.write('%d,%.6f,%.6f,%.6f,%.6f,%.0f\n' % (ep + 1, np.mean(g_loss) if g_loss else -1, np.mean(r_loss),
++                                                               np.mean(r_acc), np.mean(d_loss), time.time() - t_ep))
++            epoch_log.flush()
++        if args.save_dir:                                  # Fix T9: save every epoch
++            st = {'G2': model_G[0].state_dict(), 'G5': model_G[1].state_dict(), 'G10': model_G[2].state_dict(),
++                  'reward': model_r.state_dict(), 'ddt': model_ddt.state_dict(),
++                  '_opt': dict({k: o.state_dict() for k, o in zip(names, opt_G)}, reward=opt_r.state_dict(), ddt=opt_ddt.state_dict()),
++                  '_sch': dict({k: s.state_dict() for k, s in zip(names, sch_G)}, reward=sch_r.state_dict(), ddt=sch_ddt.state_dict()),
++                  '_step': global_training_step, '_rng': torch.get_rng_state()}
++            save_checkpoint(args.save_dir, ep + 1, st, info)
+diff --git a/utils/repro_train.py b/utils/repro_train.py
+new file mode 100644
+index 0000000..f60d4b7
+--- /dev/null
++++ b/utils/repro_train.py
+@@ -0,0 +1,122 @@
++# -*- coding: utf-8 -*-
++# Added for the reproduction (not part of the authors' code): helpers used by the fixed
++# training_multicar.py, by evaluate.py and by the baselines. Each function names the fix it belongs to.
++import json
++import os
++import pickle as pkl
++import random
++
++import numpy as np
++import torch
++
++VIEWS = ('2', '5', '10')          # the three graph views of the released code: hg2, hg5, hg10
++
++
++def set_seed(seed):
++    """Addition: the released code sets no random seed."""
++    if seed is None or seed < 0:
++        return
++    random.seed(seed)
++    np.random.seed(seed)
++    torch.manual_seed(seed)
++
++
++def parse_views(text):
++    """Addition (for the multiview ablation): which of the views 2, 5, 10 (km) are used."""
++    views = tuple(v.strip() for v in str(text).split(',') if v.strip())
++    assert views and all(v in VIEWS for v in views), '--views must be a subset of 2,5,10'
++    return views
++
++
++def load_cars(path_fmt, n_cars):
++    """Per car: all its records (days) in date order, concatenated. Returns lists of numpy arrays."""
++    out = []
++    for c in range(n_cars):
++        recs = pkl.load(open(path_fmt % c, 'rb'))
++        recs = sorted(recs, key=lambda r: r.get('date', ''))
++        out.append(dict(data=np.concatenate([r['data'] for r in recs]).astype(np.float32),
++                        label=np.concatenate([r['label'] for r in recs]).astype(np.float32),
++                        reward=np.concatenate([r['reward'] for r in recs]).astype(np.float32),
++                        steps_per_record=recs[0]['data'].shape[0], n_records=len(recs)))
++    return out
++
++
++def split_rows(n_rows, steps_per_day, split):
++    """Addition (arXiv App. A: train/val/test 6:3:1 in time order). With several days the split is in
++    whole days; with one day (Manhattan, 4 hours) it is in time steps."""
++    n_days = n_rows // steps_per_day
++    unit, n = (steps_per_day, n_days) if n_days > 1 else (1, n_rows)
++    n_tr = int(round(n * split[0]))
++    n_va = int(round(n * split[1]))
++    return n_tr * unit, n_va * unit, n_rows - (n_tr + n_va) * unit
++
++
++@torch.no_grad()
++def graph_embeddings(models, feas, adjs, rows, chunk=16):
++    """Speed-up, same values: the graph embedding of every time step, once per epoch. The released
++    code called encode() for each step of each window (64 x 50 x 3 calls per update); the graph models
++    are in eval mode there and the output is detached, so each step's embedding is the same all epoch."""
++    out = []
++    for a in range(0, rows, chunk):
++        b = min(rows, a + chunk)
++        out.append(torch.cat([m.encode(f[a:b], adj).reshape(b - a, -1) for m, f, adj in zip(models, feas, adjs)], 1))
++    return torch.cat(out, 0)
++
++
++@torch.no_grad()
++def reward_probability(model_r, data, label, car_class):
++    """Fix (reward): p_t = softmax probability that the step belongs to this car (paper Eq. 4-6). The
++    released code used the raw output score pred[carid]. As in the released code, the GRU is applied
++    to each step on its own (sequence length 1)."""
++    x = torch.cat([data, label], 1).float().unsqueeze(1)
++    logits, _ = model_r(x, model_r.init_hidden(x.shape[0]))
++    return torch.softmax(logits, 1)[:, car_class]
++
++
++def returns_to_go(p, fare, alpha, gamma, max_fee):
++    """Fix (reward): r_t = alpha * p_t + (1 - alpha) * fare_t / MAX_FEE, R_t = r_t + gamma * R_{t+1}.
++    The released code fixed the weights in the code (0.05 on the fare, so alpha = 0.95); the paper
++    uses alpha = 0.67. The fare term stays as in the code (fare / MAX_FEE), not the paper's
++    sigmoid(W_fare * sum of future fares), because the paper does not say how W_fare is trained."""
++    max_fee = float(max_fee) if float(max_fee) > 0 else 1.0
++    r = (alpha * p + (1 - alpha) * (fare.float() / max_fee)).tolist()
++    out, R = [0.0] * len(r), 0.0
++    for i in range(len(r) - 1, -1, -1):
++        R = r[i] + gamma * R
++        out[i] = R
++    return torch.tensor(out, dtype=torch.float32)
++
++
++def sample_windows(data, label, G, emb, lo, hi, batch_size, max_len, steps_per_day):
++    """Fix (windows): one random window of up to max_len steps per batch item, starting anywhere in
++    [lo, hi). The released code drew one start per car per epoch (so the 64 items were copies of one
++    window) and, in training_multicar.py, only from the first day (T_MAX = 144).
++    Returns states, action vectors, target classes, returns-to-go, time-of-day index, attention mask
++    and target mask (attention mask and a valid target: Fix, invalid targets are not trained on)."""
++    S, A, C, R, T, M, V = [], [], [], [], [], [], []
++    for _ in range(batch_size):
++        t0 = random.randint(lo, hi - 1)
++        idx = torch.arange(t0, min(t0 + max_len, hi))
++        n, pad = len(idx), max_len - len(idx)
++        st = torch.cat([data[idx], emb[idx]], 1)
++        S.append(torch.cat([st, st.new_zeros(pad, st.shape[1])]))
++        A.append(torch.cat([label[idx, :2], torch.zeros(pad, 2)]))
++        C.append(torch.cat([label[idx, 2], torch.full((pad,), -1.0)]))
++        R.append(torch.cat([G[idx].view(-1, 1), torch.zeros(pad, 1)]))
++        T.append(torch.cat([idx % steps_per_day, torch.zeros(pad, dtype=torch.long)]))
++        M.append(torch.cat([torch.ones(n), torch.zeros(pad)]))
++    S, A, C, R, T, M = (torch.stack(x) for x in (S, A, C, R, T, M))
++    return S, A, C, R, T, M, (M > 0) & (C >= 0)
++
++
++def save_checkpoint(save_dir, epoch, state, info):
++    """Addition: the released scripts never saved the trained models. checkpoint_epochNNN.pt holds the
++    models; checkpoint.pt (latest) also holds optimizer and schedule states."""
++    os.makedirs(save_dir, exist_ok=True)
++    models = {k: v for k, v in state.items() if not k.startswith('_')}
++    torch.save(dict(models, epoch=epoch), os.path.join(save_dir, 'checkpoint_epoch%03d.pt' % epoch) + '.tmp')
++    os.replace(os.path.join(save_dir, 'checkpoint_epoch%03d.pt' % epoch) + '.tmp',
++               os.path.join(save_dir, 'checkpoint_epoch%03d.pt' % epoch))
++    torch.save(dict(state, epoch=epoch), os.path.join(save_dir, 'checkpoint.pt.tmp'))
++    os.replace(os.path.join(save_dir, 'checkpoint.pt.tmp'), os.path.join(save_dir, 'checkpoint.pt'))
++    json.dump(dict(info, epoch=epoch), open(os.path.join(save_dir, 'run_info.json'), 'w'), indent=1, default=str)
+-- 
+2.39.5 (Apple Git-154)
+

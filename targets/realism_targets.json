@@ -1,0 +1,31 @@
+{
+ "written": "2026-12-28, before any synthetic data was generated",
+ "notes": "Each target has a source type: real2018 (NYC TLC trip data, measured by tools/nyc_select.py), published (a cited report or paper), paper (GARLIC paper), or assumption (no published value found; reason given). Targets are used only to check the synthetic data. They are never compared with, or tuned on, model scores.",
+ "manhattan": {
+  "M1_loaded_trip_length_km": {"p10": 0.97, "p50": 2.09, "p90": 4.83, "mean": 2.61, "tolerance": "within 15% at each point", "source": "real2018", "detail": "trip_distance of real trips, Tue 24 Apr 2018 17:00-21:00, both ends south of 60th St"},
+  "M2_loaded_trip_speed_kmh": {"p10": 9.09, "p50": 13.63, "p90": 20.40, "mean": 14.42, "tolerance": "within 15% at each point", "source": "real2018"},
+  "M3_demand_per_10min_shape": {"real_counts": "data/manhattan/real/real_stats.json:trips_per_10min", "target": "Pearson correlation >= 0.8 between served trips per 10 min and real trips per 10 min", "source": "real2018"},
+  "M4_occupied_share_of_on_duty_time": {"value": 0.646, "range": [0.60, 0.70], "source": "published", "detail": "yellow cabs, Manhattan CBD (60 St to the Battery), June 2017 weekdays: 53,000 hours with passengers and 29,000 unoccupied hours", "ref": "Schaller Consulting (2017), Empty Seats, Full Streets, p. 9 (pdf page 13)"},
+  "M5_mean_speed_all_on_duty_gps_kmh": {"value": 11.3, "range": [8.0, 15.0], "source": "published", "detail": "average taxi speed in the Manhattan CBD in 2018 = 7.0 mph (Midtown core 4.9 mph), from taxi GPS", "ref": "NYC DOT (2019), New York City Mobility Report, pp. 18-19"},
+  "M6_gps_interval_s": {"value": 60, "source": "paper", "detail": "Table 2: 84,000 records / 350 taxis / 240 min = 1 record per minute"},
+  "M7_taxis": {"value": 350, "source": "paper"},
+  "M8_orders_in_4h": {"value": 6317, "source": "paper", "detail": "reported, not used as a target: 6,317 / 350 = 18 trips per taxi in 4 h, which would need about 82% occupancy with the real trip durations (mean 11 min), against 65% in M4. M4 is kept; the resulting count is reported next to 6,317."},
+  "H1_familiar_area_share": {"metric": "share of a driver's pickups in their own 3 most-used pickup zones (TLC zones)", "target": "0.30-0.70 and at least 1.5 x the same share for all drivers pooled", "source": "assumption", "reason": "no published per-driver value for NYC found; the paper's premise is that each driver has familiar areas"}
+ },
+ "hangzhou": {
+  "Z1_occupied_share_of_on_duty_time": {"value": 0.602, "range": [0.55, 0.65], "source": "published", "detail": "time-based vehicle occupancy rate of taxis, Chengdu, weekday", "ref": "Kong, Zhang, Zhao (2020) Is ridesourcing more efficient than taxis? Applied Geography, p. 14 of the author version"},
+  "Z2_served_trips_per_vehicle_day": {"value": 40, "range": [25, 45], "source": "published", "detail": "most Chengdu taxicabs take about 40 trips per day, very few below 20 or above 60 (same ref as Z1); range lowered because our vehicles have one driver and 10-14 h of duty (assumption A_H5)"},
+  "Z3_peak_hour_speed_kmh": {"range": [20.0, 28.0], "source": "published+assumption", "detail": "Amap 2017 annual report: peak-hour average speed 21.12 km/h in Jinan and 22.17 km/h in Beijing, the two most congested cities; Hangzhou was not in the top 10, so somewhat faster. Off-peak range 25-35 km/h is an assumption.", "ref": "China Daily, 30 Jan 2018, Top 10 congested Chinese cities during rush hour"},
+  "Z4_trip_length_km": {"p50_range": [3.5, 5.0], "mean_range": [4.5, 6.5], "source": "assumption", "reason": "no published Hangzhou taxi trip-length statistic found; the released code's fare rule (base fare up to 3 km, long-distance rate after 10 km) suggests most trips are 3-10 km"},
+  "Z5_daily_demand_shape": {"target": "morning peak 7-9 h, evening peak 17-19 h, minimum 3-5 h at 10-25% of the busiest hour", "source": "assumption", "reason": "typical weekday taxi demand shape; no published Hangzhou hourly profile found"},
+  "Z6_fare_rule_yuan": {"rule": "13 up to 3 km; +2.5 per km to 10 km; +3.75 per km beyond", "source": "paper code", "detail": "released preprocess/04 and utils/taxi_utils.py; travel guides give a base fare of 11-14 yuan for 3 km and 2.3-2.7 yuan per km", "ref": "cityzoom.no and rideestimate.com Hangzhou taxi pages (retrieved 2026-12-28)"},
+  "Z7_gps_interval_s": {"value": 30, "source": "paper", "detail": "Table 2: 781,142,400 / 9,041 / 30 days = 2,880 per taxi-day"},
+  "Z8_orders_per_vehicle_day": {"value": 55.8, "source": "paper", "detail": "15,144,840 orders / 30 days / 9,041 taxis; used as the request rate (requests not served within 10 min are dropped)"},
+  "Z9_area_km2": {"value": 900, "source": "paper"},
+  "Z10_route_circuity": {"loaded": 1.35, "empty": 1.77, "source": "published", "detail": "route length / straight-line distance, Shenzhen taxi GPS", "ref": "Murashkin and Geroliminis (2015), Analysis of taxi drivers' behavior with GPS data from a megacity, hEART 2015, p. 3"},
+  "H1_familiar_area_share": {"metric": "share of a vehicle's pickups in its own 3 most-used 2 km cells", "target": "0.30-0.70 and at least 1.5 x the pooled share", "source": "assumption", "reason": "as for Manhattan"},
+  "H2_day_to_day_consistency": {"metric": "mean Jaccard overlap of the 2 km cells visited on consecutive days, same vehicle vs two random vehicles", "target": "ratio >= 1.5", "source": "assumption", "reason": "the paper's case study shows a vehicle's week of history concentrated in a few cells"},
+  "H3_working_hours": {"metric": "std of a vehicle's daily duty start time; mean duty hours per day", "target": "std <= 1 h; mean duty 10-14 h", "source": "assumption"},
+  "H4_empty_trip_locality": {"value": 0.77, "range": [0.6, 0.9], "metric": "share of empty trips (drop-off to next pickup) ending in the same 5 km cell", "source": "published (loose)", "detail": "Shenzhen: about 77% of searching trips stay inside their attraction region (regions built from 1 km squares within 5 x 5 km neighbourhoods); the 5 km cell is our closest equivalent", "ref": "Murashkin and Geroliminis (2015), p. 3"}
+ }
+}

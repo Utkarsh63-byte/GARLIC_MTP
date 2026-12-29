@@ -1,0 +1,5 @@
+{"test_A_fixed_labels":
+{"data": "checks/hz0930_fixed/trajectory_*.pkl", "steps": 3301, "error_code_reconstruction": 0.110227, "share_reconstructed_within_0_001": 0.01, "error_code_repeat_previous_label": 0.110227}
+, "test_A_original_labels":
+{"data": "checks/hz0930_orig/trajectory_*.pkl", "steps": 3394, "error_code_reconstruction": 0.0, "share_reconstructed_within_0_001": 1.0, "error_code_repeat_previous_label": 0.115081}
+, "note": "one day (30 Sep 2017), 50 cars"}

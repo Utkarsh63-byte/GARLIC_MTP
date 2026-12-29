@@ -1,0 +1,51 @@
+From f21223cdd50c2c7c93716c3c889a61548820e2a2 Mon Sep 17 00:00:00 2001
+From: reproduction-v2 <repro@localhost>
+Date: Mon, 28 Dec 2026 22:31:12 +0530
+Subject: [PATCH 12/13] evaluate.py: --diag-rtg (diagnosis only) to test
+ whether the model uses the return-to-go input
+
+mean (default) = the normal leak-free setting; true = return-to-go from the true future rewards
+of the scored part (uses future information); zero. Results go to separate files.
+---
+ evaluate.py | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/evaluate.py b/evaluate.py
+index e854578..ea5969f 100644
+--- a/evaluate.py
++++ b/evaluate.py
+@@ -37,6 +37,9 @@ ap.add_argument('--epoch', type=int, required=True)
+ ap.add_argument('--part', choices=['val', 'test'], required=True)
+ ap.add_argument('--save-predictions', action='store_true')
+ ap.add_argument('--slow', action='store_true', help='full state vectors in every window (to check the speed-up)')
++ap.add_argument('--diag-rtg', choices=['mean', 'true', 'zero'], default='mean',
++                help='diagnosis only: return-to-go input in the scored part (mean = the normal, leak-free setting; '
++                     'true = computed from the true future rewards, which uses information from the future; zero)')
+ ea = ap.parse_args()
+ info = json.load(open(os.path.join(ea.run_dir, 'run_info.json')))
+ args = parser.parse_args([])
+@@ -100,6 +103,11 @@ with torch.no_grad():
+         Gtr = returns_to_go(p, fare[:n_tr], args.reward_alpha, args.reward_gamma, max_fee)
+         G = torch.full((hi,), float(Gtr.mean()))
+         G[:n_tr] = Gtr                               # context rows inside the training period
++        if ea.diag_rtg == 'true':                    # diagnosis only (uses future rewards)
++            G = returns_to_go(reward_probability(model_r, data[:hi], label[:hi], c), fare[:hi], args.reward_alpha,
++                              args.reward_gamma, max_fee)
++        elif ea.diag_rtg == 'zero':
++            G[n_tr:] = 0.0
+         valid_tr = label[:n_tr, 2] >= 0
+         train_deg.append(label[:n_tr][valid_tr, 1])
+         X = torch.cat([data[h0:hi], emb], 1)
+@@ -164,7 +172,8 @@ res = dict(run_dir=ea.run_dir, epoch=ea.epoch, part=ea.part, rows=[lo, hi], step
+            repeat_error_code=code_error(repeat, true), repeat_error_km=km_error(repeat, true),
+            repeat_defined_share=float(prev_ok.float().mean()), per_car_error_code_p10_p50_p90=np.percentile(per_car, [10, 50, 90]).round(5).tolist(),
+            true_move_km_mean=km_error(torch.stack([torch.zeros(len(true)), true[:, 1]], 1), true))
+-json.dump(res, open(os.path.join(ea.run_dir, 'eval_%s_epoch%03d.json' % (ea.part, ea.epoch)), 'w'), indent=1)
++tag = '' if ea.diag_rtg == 'mean' else '_rtg' + ea.diag_rtg
++json.dump(res, open(os.path.join(ea.run_dir, 'eval_%s_epoch%03d%s.json' % (ea.part, ea.epoch, tag)), 'w'), indent=1)
+ if ea.save_predictions:
+     torch.save(dict(pred=pred, true=true, prev=prev, prev_ok=prev_ok, deg_mean=deg_mean),
+                os.path.join(ea.run_dir, 'pred_%s_epoch%03d.pt' % (ea.part, ea.epoch)))
+-- 
+2.39.5 (Apple Git-154)
+

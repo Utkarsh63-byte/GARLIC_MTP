@@ -1,0 +1,7 @@
+{"test_A_fixed_labels":
+{"data": "work/manhattan/GARLIC/data/hangzhou", "steps": 11900, "error_code_reconstruction": 0.022582, "share_reconstructed_within_0_001": 0.0138, "error_code_repeat_previous_label": 0.022582}
+, "test_A_original_labels":
+{"data": "work/manhattan_orig_labels/GARLIC/data/hangzhou", "steps": 11950, "error_code_reconstruction": 0.0, "share_reconstructed_within_0_001": 0.9997, "error_code_repeat_previous_label": 0.022945}
+, "test_B_counterfactual":
+{"car": 5, "step": 101, "car_states_up_to_t_identical": true, "graph_features_up_to_t_identical": true, "other_cars_states_up_to_t_identical": true, "car_state_t_plus_1_changed": true, "target_t_original": [0.05606, 0.66076, 0.0], "target_t_changed": [0.10637, 0.92638, 0.0], "target_t_changed_flag": true}
+}
